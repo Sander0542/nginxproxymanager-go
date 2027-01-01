@@ -1,0 +1,21 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "local>Sander0542/renovate-config"
+  ],
+  "customManagers": [
+    {
+      "customType": "jsonata",
+      "fileFormat": "json",
+      "managerFilePatterns": [
+        "/(^|/)openapitools\\.json$/"
+      ],
+      "matchStrings": [
+        "\"generator-cli\".{\"currentValue\": version}"
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "OpenAPITools/openapi-generator",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    }
+  ]
+}

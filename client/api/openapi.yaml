@@ -1,0 +1,6217 @@
+openapi: 3.1.0
+info:
+  description: |-
+    This is the official API documentation for Nginx Proxy Manager.
+
+    Most endpoints require authentication via Bearer Token (JWT). You can generate a token by logging in via the `POST /tokens` endpoint.
+
+    For more information, visit the [Nginx Proxy Manager Documentation](https://nginxproxymanager.com).
+  title: Nginx Proxy Manager API
+  version: 3.x.x-nightly
+servers:
+- url: http://localhost/api
+tags:
+- description: Endpoints that do not require authentication
+  name: public
+- description: Endpoints related to Audit Logs
+  name: audit-log
+- description: "Endpoints for viewing system, Let's Encrypt and per-host logs"
+  name: logs
+- description: Endpoints related to Access Lists
+  name: access-lists
+- description: Endpoints related to Certificates
+  name: certificates
+- description: Endpoints related to 404 Hosts
+  name: 404-hosts
+- description: Endpoints related to Proxy Hosts
+  name: proxy-hosts
+- description: Endpoints related to Redirection Hosts
+  name: redirection-hosts
+- description: Endpoints related to Streams
+  name: streams
+- description: Endpoints for viewing reports
+  name: reports
+- description: Endpoints for managing application settings
+  name: settings
+- description: Endpoints for managing authentication tokens
+  name: tokens
+- description: Endpoints for managing users
+  name: users
+paths:
+  /:
+    get:
+      operationId: health
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    db_setup: true
+                    setup: true
+                    status: OK
+                    version:
+                      major: 2
+                      minor: 1
+                      revision: 0
+              schema:
+                $ref: "#/components/schemas/health_200_response"
+          description: 200 response
+      summary: Returns the API health status
+      tags:
+      - public
+  /audit-log:
+    get:
+      operationId: getAuditLogs
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                  - action: updated
+                    created_on: 2024-10-08T13:09:54.000Z
+                    id: 7
+                    meta:
+                      name: John Doe
+                      permissions:
+                        access_lists: manage
+                        certificates: manage
+                        created_on: 2024-10-08T13:09:51.000Z
+                        dead_hosts: hidden
+                        id: 3
+                        modified_on: 2024-10-08T13:09:54.000Z
+                        proxy_hosts: manage
+                        redirection_hosts: view
+                        streams: hidden
+                        user_id: 3
+                        visibility: all
+                    modified_on: 2024-10-08T13:09:54.000Z
+                    object_id: 3
+                    object_type: user
+                    user_id: 1
+              schema:
+                description: Audit Log list
+                items:
+                  $ref: "#/components/schemas/getAuditLogs_200_response_inner"
+                type: array
+          description: 200 response
+      security:
+      - bearerAuth:
+        - admin
+      summary: Get Audit Logs
+      tags:
+      - audit-log
+  /audit-log/{id}:
+    get:
+      operationId: getAuditLog
+      parameters:
+      - description: Audit Log Event ID
+        example: 1
+        explode: false
+        in: path
+        name: id
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    action: created
+                    created_on: 2025-09-15T17:27:45.000Z
+                    id: 1
+                    meta:
+                      avatar: //www.gravatar.com/avatar/6193176330f8d38747f038c170ddb193?default=mm
+                      created_on: 2025-09-15T17:27:45.000Z
+                      email: jc@jc21.com
+                      id: 1
+                      is_disabled: false
+                      modified_on: 2025-09-15T17:27:45.000Z
+                      name: Jamie
+                      nickname: Jamie
+                      permissions:
+                        access_lists: manage
+                        certificates: manage
+                        dead_hosts: manage
+                        proxy_hosts: manage
+                        redirection_hosts: manage
+                        streams: manage
+                        visibility: all
+                      roles:
+                      - admin
+                    modified_on: 2025-09-15T17:27:45.000Z
+                    object_id: 1
+                    object_type: user
+                    user_id: 1
+              schema:
+                $ref: "#/components/schemas/getAuditLog_200_response"
+          description: 200 response
+      security:
+      - bearerAuth:
+        - admin
+      summary: Get Audit Log Event
+      tags:
+      - audit-log
+  /logs/sources:
+    get:
+      operationId: getLogSources
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    hosts:
+                      dead: []
+                      proxy:
+                      - id: 1
+                        label: example.com
+                      redirection: []
+                      stream:
+                      - id: 1
+                        label: Port 5432 → 10.0.0.5:5432
+                    letsencrypt:
+                      label: Let's Encrypt
+                    system:
+                      label: System
+              schema:
+                $ref: "#/components/schemas/getLogSources_200_response"
+          description: 200 response
+      security:
+      - bearerAuth:
+        - admin
+      summary: Get available log sources
+      tags:
+      - logs
+  /logs/tail:
+    get:
+      operationId: getLogTail
+      parameters:
+      - description: Which log source to read
+        explode: true
+        in: query
+        name: type
+        required: true
+        schema:
+          enum:
+          - system
+          - letsencrypt
+          - host
+          type: string
+        style: form
+      - description: Required when type=host
+        explode: true
+        in: query
+        name: host_type
+        required: false
+        schema:
+          enum:
+          - proxy
+          - redirection
+          - dead
+          - stream
+          type: string
+        style: form
+      - description: Required when type=host
+        explode: true
+        in: query
+        name: host_id
+        required: false
+        schema:
+          minimum: 1
+          type: integer
+        style: form
+      - description: Required when type=host - which log file to read (not to be confused
+          with host_type=stream)
+        explode: true
+        in: query
+        name: channel
+        required: false
+        schema:
+          enum:
+          - access
+          - error
+          type: string
+        style: form
+      - description: Number of lines to return from the end of the file
+        explode: true
+        in: query
+        name: lines
+        required: false
+        schema:
+          default: 200
+          maximum: 1000
+          minimum: 1
+          type: integer
+        style: form
+      - description: Only applicable to type=system
+        explode: true
+        in: query
+        name: level
+        required: false
+        schema:
+          enum:
+          - INFO
+          - WARN
+          - ERROR
+          - DEBUG
+          - SUCCESS
+          - FATAL
+          - COMPLETE
+          type: string
+        style: form
+      - description: Case-insensitive plain-text search
+        explode: true
+        in: query
+        name: search
+        required: false
+        schema:
+          maxLength: 200
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    exists: true
+                    lines:
+                    - "2026-01-01T00:00:00.000Z INFO    [Global   ] Backend PID 1\
+                      \ listening on port 3000 ..."
+                    size: 4096
+                    truncated: false
+              schema:
+                $ref: "#/components/schemas/getLogTail_200_response"
+          description: 200 response
+      security:
+      - bearerAuth:
+        - admin
+      summary: Get the last N lines of a log source
+      tags:
+      - logs
+  /nginx/access-lists:
+    get:
+      operationId: getAccessLists
+      parameters:
+      - description: Expansions
+        explode: true
+        in: query
+        name: expand
+        required: false
+        schema:
+          enum:
+          - owner
+          - items
+          - clients
+          - proxy_hosts
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              example:
+                created_on: 2024-10-08T22:15:40.000Z
+                id: 1
+                meta: {}
+                modified_on: 2024-10-08T22:15:40.000Z
+                name: test1234
+                owner_user_id: 1
+                pass_auth: false
+                proxy_host_count: 0
+                satisfy_any: true
+              schema:
+                $ref: "#/components/schemas/getAccessLists_200_response"
+          description: 200 response
+      security:
+      - bearerAuth:
+        - access_lists.view
+      summary: Get all access lists
+      tags:
+      - access-lists
+    post:
+      operationId: createAccessList
+      requestBody:
+        content:
+          application/json:
+            example:
+              clients:
+              - address: 192.168.0.0/24
+                directive: allow
+              items:
+              - password: pass
+                username: admin
+              name: My Access List
+              pass_auth: false
+              satisfy_any: true
+            schema:
+              $ref: "#/components/schemas/createAccessList_request"
+        description: Access List Payload
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    clients:
+                    - access_list_id: 1
+                      address: 127.0.0.1
+                      created_on: 2024-10-08T22:15:40.000Z
+                      directive: allow
+                      id: 1
+                      meta: {}
+                      modified_on: 2024-10-08T22:15:40.000Z
+                    created_on: 2024-10-08T22:15:40.000Z
+                    id: 1
+                    items:
+                    - access_list_id: 1
+                      created_on: 2024-10-08T22:15:40.000Z
+                      hint: a****
+                      id: 1
+                      meta: {}
+                      modified_on: 2024-10-08T22:15:40.000Z
+                      password: ""
+                      username: admin
+                    - access_list_id: 1
+                      created_on: 2024-10-08T22:15:40.000Z
+                      hint: a*****
+                      id: 2
+                      meta: {}
+                      modified_on: 2024-10-08T22:15:40.000Z
+                      password: ""
+                      username: asdad
+                    meta: {}
+                    modified_on: 2024-10-08T22:15:40.000Z
+                    name: test1234
+                    owner:
+                      avatar: //www.gravatar.com/avatar/e64c7d89f26bd1972efa854d13d7dd61?default=mm
+                      created_on: 2024-10-07T22:43:55.000Z
+                      email: admin@example.com
+                      id: 1
+                      is_disabled: false
+                      modified_on: 2024-10-08T12:52:54.000Z
+                      name: Administrator
+                      nickname: some guy
+                      roles:
+                      - admin
+                    owner_user_id: 1
+                    pass_auth: false
+                    proxy_host_count: 0
+                    proxy_hosts: []
+                    satisfy_any: true
+              schema:
+                $ref: "#/components/schemas/getAccessLists_200_response"
+          description: 201 response
+      security:
+      - bearerAuth:
+        - access_lists.manage
+      summary: Create a Access List
+      tags:
+      - access-lists
+  /nginx/access-lists/{listID}:
+    delete:
+      operationId: deleteAccessList
+      parameters:
+      - description: Access List ID
+        example: 2
+        explode: false
+        in: path
+        name: listID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value: true
+              schema:
+                type: boolean
+          description: 200 response
+      security:
+      - bearerAuth:
+        - access_lists.manage
+      summary: Delete a Access List
+      tags:
+      - access-lists
+    get:
+      operationId: getAccessList
+      parameters:
+      - description: Access List ID
+        example: 1
+        explode: false
+        in: path
+        name: listID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    created_on: 2025-10-28T04:06:55.000Z
+                    id: 1
+                    meta: {}
+                    modified_on: 2025-10-29T22:48:20.000Z
+                    name: My Access List
+                    owner_user_id: 1
+                    pass_auth: false
+                    proxy_host_count: 1
+                    satisfy_any: false
+              schema:
+                $ref: "#/components/schemas/getAccessLists_200_response"
+          description: 200 response
+      security:
+      - bearerAuth:
+        - access_lists.view
+      summary: Get a access List
+      tags:
+      - access-lists
+    put:
+      operationId: updateAccessList
+      parameters:
+      - description: Access List ID
+        example: 2
+        explode: false
+        in: path
+        name: listID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            example:
+              clients:
+              - address: 192.168.0.0/24
+                directive: allow
+              items:
+              - password: pass2
+                username: admin2
+              name: My Access List
+              pass_auth: false
+              satisfy_any: true
+            schema:
+              $ref: "#/components/schemas/updateAccessList_request"
+        description: Access List Payload
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    clients:
+                    - access_list_id: 1
+                      address: 127.0.0.1
+                      created_on: 2024-10-08T22:15:40.000Z
+                      directive: allow
+                      id: 1
+                      meta: {}
+                      modified_on: 2024-10-08T22:15:40.000Z
+                    created_on: 2024-10-08T22:15:40.000Z
+                    id: 1
+                    items:
+                    - access_list_id: 1
+                      created_on: 2024-10-08T22:15:40.000Z
+                      hint: a****
+                      id: 1
+                      meta: {}
+                      modified_on: 2024-10-08T22:15:40.000Z
+                      password: ""
+                      username: admin
+                    - access_list_id: 1
+                      created_on: 2024-10-08T22:15:40.000Z
+                      hint: a*****
+                      id: 2
+                      meta: {}
+                      modified_on: 2024-10-08T22:15:40.000Z
+                      password: ""
+                      username: asdad
+                    meta: {}
+                    modified_on: 2024-10-08T22:34:34.000Z
+                    name: test123!!
+                    owner:
+                      avatar: //www.gravatar.com/avatar/e64c7d89f26bd1972efa854d13d7dd61?default=mm
+                      created_on: 2024-10-07T22:43:55.000Z
+                      email: admin@example.com
+                      id: 1
+                      is_disabled: false
+                      modified_on: 2024-10-08T12:52:54.000Z
+                      name: Administrator
+                      nickname: some guy
+                      roles:
+                      - admin
+                    owner_user_id: 1
+                    pass_auth: false
+                    proxy_host_count: 0
+                    proxy_hosts: []
+                    satisfy_any: true
+              schema:
+                $ref: "#/components/schemas/getAccessLists_200_response"
+          description: 200 response
+      security:
+      - bearerAuth:
+        - access_lists.manage
+      summary: Update a Access List
+      tags:
+      - access-lists
+  /nginx/certificates:
+    get:
+      operationId: getCertificates
+      parameters:
+      - description: Expansions
+        explode: true
+        in: query
+        name: expand
+        required: false
+        schema:
+          enum:
+          - owner
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                  - created_on: 2024-10-09T05:31:58.000Z
+                    domain_names:
+                    - test.example.com
+                    expires_on: 2025-01-07T04:34:18.000Z
+                    id: 4
+                    meta:
+                      dns_challenge: false
+                    modified_on: 2024-10-09T05:32:11.000Z
+                    nice_name: test.example.com
+                    owner_user_id: 1
+                    provider: letsencrypt
+              schema:
+                description: Certificates list
+                items:
+                  $ref: "#/components/schemas/getCertificates_200_response_inner"
+                type: array
+          description: 200 response
+      security:
+      - bearerAuth:
+        - certificates.view
+      summary: Get all certificates
+      tags:
+      - certificates
+    post:
+      operationId: createCertificate
+      requestBody:
+        content:
+          application/json:
+            example:
+              domain_names:
+              - test.example.com
+              meta:
+                dns_challenge: false
+              provider: letsencrypt
+            schema:
+              $ref: "#/components/schemas/createCertificate_request"
+        description: Certificate Payload
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    created_on: 2024-10-09 05:28:35
+                    domain_names:
+                    - test.example.com
+                    expires_on: 2025-01-07 04:30:17
+                    id: 5
+                    meta:
+                      dns_challenge: false
+                      letsencrypt_certificate:
+                        cn: test.example.com
+                        dates:
+                          from: 1728448218
+                          to: 1736224217
+                        issuer: "C = US, O = Let's Encrypt, CN = E5"
+                    modified_on: 2024-10-09 05:28:51
+                    nice_name: test.example.com
+                    owner_user_id: 1
+                    provider: letsencrypt
+              schema:
+                $ref: "#/components/schemas/createCertificate_201_response"
+          description: 201 response
+        "400":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    error:
+                      code: 400
+                      message: Domains are invalid
+              schema:
+                $ref: "#/components/schemas/createCertificate_400_response"
+          description: 400 response
+      security:
+      - bearerAuth:
+        - certificates.manage
+      summary: Create a Certificate
+      tags:
+      - certificates
+  /nginx/certificates/dns-providers:
+    get:
+      operationId: getDNSProviders
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                  - credentials: dns_vultr_key = YOUR_VULTR_API_KEY
+                    id: vultr
+                    name: Vultr
+                  - credentials: |-
+                      dns_websupport_identifier = <api_key>
+                      dns_websupport_secret_key = <secret>
+                    id: websupport
+                    name: Websupport.sk
+                  - credentials: |-
+                      dns_wedos_user = <wedos_registration>
+                      dns_wedos_auth = <wapi_password>
+                    id: wedos
+                    name: Wedos
+                  - credentials: |-
+                      dns_zoneedit_user = <login-user-id>
+                      dns_zoneedit_token = <dyn-authentication-token>
+                    id: zoneedit
+                    name: ZoneEdit
+              schema:
+                description: DNS Providers list
+                items:
+                  $ref: "#/components/schemas/getDNSProviders_200_response_inner"
+                type: array
+          description: 200 response
+      security:
+      - bearerAuth:
+        - certificates.view
+      summary: Get DNS Providers for Certificates
+      tags:
+      - certificates
+  /nginx/certificates/test-http:
+    post:
+      operationId: testHttpReach
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/testHttpReach_request"
+        description: Test Payload
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    nonexistent.example.com: "404"
+                    test.example.com: other:Invalid domain or IP
+                    test.example.org: ok
+          description: 200 response
+      security:
+      - bearerAuth:
+        - certificates.view
+      summary: Test HTTP Reachability
+      tags:
+      - certificates
+  /nginx/certificates/validate:
+    post:
+      operationId: validateCertificates
+      requestBody:
+        content:
+          multipart/form-data:
+            example:
+              certificate: |-
+                -----BEGIN CERTIFICATE-----
+                MIID...-----END CERTIFICATE-----
+              certificate_key: |-
+                -----BEGIN PRIVATE
+                MIID...-----END CERTIFICATE-----
+            schema:
+              $ref: "#/components/schemas/validateCertificates_request"
+        description: Certificate Files
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    certificate:
+                      cn: mkcert
+                      dates:
+                        from: 1728458537
+                        to: 1799479337
+                      issuer: "O = mkcert development CA, OU = jc@jc-Laptop.local\
+                        \ (John Doe), CN = mkcert jc@jc-Laptop.local (John Doe)"
+                    certificate_key: true
+              schema:
+                $ref: "#/components/schemas/validateCertificates_200_response"
+          description: 200 response
+        "400":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    error:
+                      code: 400
+                      message: Certificate is not valid
+              schema:
+                $ref: "#/components/schemas/createCertificate_400_response"
+          description: 400 response
+      security:
+      - bearerAuth:
+        - certificates.manage
+      summary: Validates given Custom Certificates
+      tags:
+      - certificates
+  /nginx/certificates/{certID}:
+    delete:
+      operationId: deleteCertificate
+      parameters:
+      - description: Certificate ID
+        example: 2
+        explode: false
+        in: path
+        name: certID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value: true
+              schema:
+                type: boolean
+          description: 200 response
+        "400":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    error:
+                      code: 400
+                      message: Certificate is in use by 1 proxy host. Remove it from
+                        them before deleting it.
+              schema:
+                $ref: "#/components/schemas/createCertificate_400_response"
+          description: 400 response
+      security:
+      - bearerAuth:
+        - certificates.manage
+      summary: Delete a Certificate
+      tags:
+      - certificates
+    get:
+      operationId: getCertificate
+      parameters:
+      - description: Certificate ID
+        example: 1
+        explode: false
+        in: path
+        name: certID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    created_on: 2024-10-09T05:31:58.000Z
+                    domain_names:
+                    - test.example.com
+                    expires_on: 2025-01-07T04:34:18.000Z
+                    id: 4
+                    meta:
+                      dns_challenge: false
+                    modified_on: 2024-10-09T05:32:11.000Z
+                    nice_name: test.example.com
+                    owner_user_id: 1
+                    provider: letsencrypt
+              schema:
+                $ref: "#/components/schemas/createCertificate_201_response"
+          description: 200 response
+      security:
+      - bearerAuth:
+        - certificates.view
+      summary: Get a Certificate
+      tags:
+      - certificates
+  /nginx/certificates/{certID}/download:
+    get:
+      operationId: downloadCertificate
+      parameters:
+      - description: Certificate ID
+        example: 1
+        explode: false
+        in: path
+        name: certID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/zip:
+              schema:
+                format: binary
+                type: string
+          description: 200 response
+      security:
+      - bearerAuth:
+        - certificates.manage
+      summary: Downloads a Certificate
+      tags:
+      - certificates
+  /nginx/certificates/{certID}/renew:
+    post:
+      operationId: renewCertificate
+      parameters:
+      - description: Certificate ID
+        example: 1
+        explode: false
+        in: path
+        name: certID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    created_on: 2024-10-09T05:31:58.000Z
+                    domain_names:
+                    - test.jc21.supernerd.pro
+                    expires_on: 2025-01-07T06:41:58.000Z
+                    id: 4
+                    meta:
+                      dns_challenge: false
+                    modified_on: 2024-10-09T07:39:51.000Z
+                    nice_name: My Test Cert
+                    owner_user_id: 1
+                    provider: letsencrypt
+              schema:
+                $ref: "#/components/schemas/createCertificate_201_response"
+          description: 200 response
+      security:
+      - bearerAuth:
+        - certificates.manage
+      summary: Renews a Certificate
+      tags:
+      - certificates
+  /nginx/certificates/{certID}/upload:
+    post:
+      operationId: uploadCertificate
+      parameters:
+      - description: Certificate ID
+        example: 1
+        explode: false
+        in: path
+        name: certID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      requestBody:
+        content:
+          multipart/form-data:
+            example:
+              certificate: |-
+                -----BEGIN CERTIFICATE-----
+                MIID...-----END CERTIFICATE-----
+              certificate_key: |-
+                -----BEGIN PRIVATE
+                MIID...-----END CERTIFICATE-----
+            schema:
+              $ref: "#/components/schemas/validateCertificates_request"
+        description: Certificate Files
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    certificate: |
+                      -----BEGIN CERTIFICATE-----
+                      MIIEYDCCAsigAwIBAgIRAPoSC0hvitb26ODMlsH6YbowDQYJKoZIhvcNAQELBQAw
+                      gZExHjAcBgNVBAoTFW1rY2VydCBkZXZlbG9wbWVudCBDQTEzMDEGA1UECwwqamN1
+                      cm5vd0BKYW1pZXMtTGFwdG9wLmxvY2FsIChKYW1pZSBDdXJub3cpMTowOAYDVQQD
+                      DDFta2NlcnQgamN1cm5vd0BKYW1pZXMtTGFwdG9wLmxvY2FsIChKYW1pZSBDdXJu
+                      b3cpMB4XDTI0MTAwOTA3MjIxN1oXDTI3MDEwOTA3MjIxN1owXjEnMCUGA1UEChMe
+                      bWtjZXJ0IGRldmVsb3BtZW50IGNlcnRpZmljYXRlMTMwMQYDVQQLDCpqY3Vybm93
+                      QEphbWllcy1MYXB0b3AubG9jYWwgKEphbWllIEN1cm5vdykwggEiMA0GCSqGSIb3
+                      DQEBAQUAA4IBDwAwggEKAoIBAQC1n9j9C5Bes1ndqACDckERauxXVNKCnUlUM1bu
+                      GBx1xc+j2e2Ar23wUJJuWBY18VfT8yqfqVDktO2wrbmvZvLuPmXePOKbIKS+XXh+
+                      2NG9L5bDG9rwGFCRXnbQj+GWCdMfzx14+CR1IHgeYz6Cv/Si2/LJPCh/CoBfM4hU
+                      QJON3lxAWrWBpdbZnKYMrxuPBRfW9OuzTbCVXToQoxRAHiOR9081Xn1WeoKr7kVB
+                      Ia5UphlvWXa12w1YmUwJu7YndnJGIavLWeNCVc7ZEo+nS8Wr/4QWicatIWZXpVaE
+                      OPhRoeplQDxNWg5b/Q26rYoVd7PrCmRs7sVcH79XzGONeH1PAgMBAAGjZTBjMA4G
+                      A1UdDwEB/wQEAwIFoDATBgNVHSUEDDAKBggrBgEFBQcDATAfBgNVHSMEGDAWgBSB
+                      /vfmBUd4W7CvyEMl7YpMVQs8vTAbBgNVHREEFDASghB0ZXN0LmV4YW1wbGUuY29t
+                      MA0GCSqGSIb3DQEBCwUAA4IBgQASwON/jPAHzcARSenY0ZGY1m5OVTYoQ/JWH0oy
+                      l8SyFCQFEXt7UHDD/eTtLT0vMyc190nP57P8lTnZGf7hSinZz1B1d6V4cmzxpk0s
+                      VXZT+irL6bJVJoMBHRpllKAhGULIo33baTrWFKA0oBuWx4AevSWKcLW5j87kEawn
+                      ATCuMQ1I3ifR1mSlB7X8fb+vF+571q0NGuB3a42j6rdtXJ6SmH4+9B4qO0sfHDNt
+                      IImpLCH/tycDpcYrGSCn1QrekFG1bSEh+Bb9i8rqMDSDsYrTFPZTuOQ3EtjGni9u
+                      m+rEP3OyJg+md8c+0LVP7/UU4QWWnw3/Wolo5kSCxE8vNTFqi4GhVbdLnUtcIdTV
+                      XxuR6cKyW87Snj1a0nG76ZLclt/akxDhtzqeV60BO0p8pmiev8frp+E94wFNYCmp
+                      1cr3CnMEGRaficLSDFC6EBENzlZW2BQT6OMIV+g0NBgSyQe39s2zcdEl5+SzDVuw
+                      hp8bJUp/QN7pnOVCDbjTQ+HVMXw=
+                      -----END CERTIFICATE-----
+                    certificate_key: |
+                      -----BEGIN PRIVATE KEY-----
+                      MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC1n9j9C5Bes1nd
+                      qACDckERauxXVNKCnUlUM1buGBx1xc+j2e2Ar23wUJJuWBY18VfT8yqfqVDktO2w
+                      rbmvZvLuPmXePOKbIKS+XXh+2NG9L5bDG9rwGFCRXnbQj+GWCdMfzx14+CR1IHge
+                      Yz6Cv/Si2/LJPCh/CoBfM4hUQJON3lxAWrWBpdbZnKYMrxuPBRfW9OuzTbCVXToQ
+                      oxRAHiOR9081Xn1WeoKr7kVBIa5UphlvWXa12w1YmUwJu7YndnJGIavLWeNCVc7Z
+                      Eo+nS8Wr/4QWicatIWZXpVaEOPhRoeplQDxNWg5b/Q26rYoVd7PrCmRs7sVcH79X
+                      zGONeH1PAgMBAAECggEAANb3Wtwl07pCjRrMvc7WbC0xYIn82yu8/g2qtjkYUJcU
+                      ia5lQbYN7RGCS85Oc/tkq48xQEG5JQWNH8b918jDEMTrFab0aUEyYcru1q9L8PL6
+                      YHaNgZSrMrDcHcS8h0QOXNRJT5jeGkiHJaTR0irvB526tqF3knbK9yW22KTfycUe
+                      a0Z9voKn5xRk1DCbHi/nk2EpT7xnjeQeLFaTIRXbS68omkr4YGhwWm5OizoyEGZu
+                      W0Zum5BkQyMr6kor3wdxOTG97ske2rcyvvHi+ErnwL0xBv0qY0Dhe8DpuXpDezqw
+                      o72yY8h31Fu84i7sAj24YuE5Df8DozItFXQpkgbQ6QKBgQDPrufhvIFm2S/MzBdW
+                      H8JxY7CJlJPyxOvc1NIl9RczQGAQR90kx52cgIcuIGEG6/wJ/xnGfMmW40F0DnQ+
+                      N+oLgB9SFxeLkRb7s9Z/8N3uIN8JJFYcerEOiRQeN2BXEEWJ7bUThNtsVrAcKoUh
+                      ELsDmnHW/3V+GKwhd0vpk842+wKBgQDf4PGLG9PTE5tlAoyHFodJRd2RhTJQkwsU
+                      MDNjLJ+KecLv+Nl+QiJhoflG1ccqtSFlBSCG067CDQ5LV0xm3mLJ7pfJoMgjcq31
+                      qjEmX4Ls91GuVOPtbwst3yFKjsHaSoKB5fBvWRcKFpBUezM7Qcw2JP3+dQT+bQIq
+                      cMTkRWDSvQKBgQDOdCQFDjxg/lR7NQOZ1PaZe61aBz5P3pxNqa7ClvMaOsuEQ7w9
+                      vMYcdtRq8TsjA2JImbSI0TIg8gb2FQxPcYwTJKl+FICOeIwtaSg5hTtJZpnxX5LO
+                      utTaC0DZjNkTk5RdOdWA8tihyUdGqKoxJY2TVmwGe2rUEDjFB++J4inkEwKBgB6V
+                      g0nmtkxanFrzOzFlMXwgEEHF+Xaqb9QFNa/xs6XeNnREAapO7JV75Cr6H2hFMFe1
+                      mJjyqCgYUoCWX3iaHtLJRnEkBtNY4kzyQB6m46LtsnnnXO/dwKA2oDyoPfFNRoDq
+                      YatEd3JIXNU9s2T/+x7WdOBjKhh72dTkbPFmTPDdAoGAU6rlPBevqOFdObYxdPq8
+                      EQWu44xqky3Mf5sBpOwtu6rqCYuziLiN7K4sjN5GD5mb1cEU+oS92ZiNcUQ7MFXk
+                      8yTYZ7U0VcXyAcpYreWwE8thmb0BohJBr+Mp3wLTx32x0HKdO6vpUa0d35LUTUmM
+                      RrKmPK/msHKK/sVHiL+NFqo=
+                      -----END PRIVATE KEY-----
+              schema:
+                $ref: "#/components/schemas/uploadCertificate_200_response"
+          description: 200 response
+      security:
+      - bearerAuth:
+        - certificates.manage
+      summary: Uploads a custom Certificate
+      tags:
+      - certificates
+  /nginx/dead-hosts:
+    get:
+      operationId: getDeadHosts
+      parameters:
+      - description: Expansions
+        explode: true
+        in: query
+        name: expand
+        required: false
+        schema:
+          enum:
+          - owner
+          - certificate
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                  - advanced_config: ""
+                    certificate_id: 0
+                    created_on: 2024-10-09T01:38:52.000Z
+                    domain_names:
+                    - test.example.com
+                    enabled: true
+                    hsts_enabled: false
+                    hsts_subdomains: false
+                    http2_support: false
+                    id: 1
+                    meta:
+                      nginx_err: null
+                      nginx_online: true
+                    modified_on: 2024-10-09T01:38:52.000Z
+                    owner_user_id: 1
+                    ssl_forced: false
+              schema:
+                description: 404 Hosts list
+                items:
+                  $ref: "#/components/schemas/getDeadHosts_200_response_inner"
+                type: array
+          description: 200 response
+      security:
+      - bearerAuth:
+        - dead_hosts.view
+      summary: Get all 404 hosts
+      tags:
+      - 404-hosts
+    post:
+      operationId: create404Host
+      requestBody:
+        content:
+          application/json:
+            example:
+              advanced_config: ""
+              certificate_id: 0
+              domain_names:
+              - test.example.com
+              hsts_enabled: false
+              hsts_subdomains: false
+              http2_support: false
+              meta: {}
+              ssl_forced: false
+            schema:
+              $ref: "#/components/schemas/create404Host_request"
+        description: 404 Host Payload
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    advanced_config: ""
+                    certificate: null
+                    certificate_id: 0
+                    created_on: 2024-10-09T01:38:52.000Z
+                    domain_names:
+                    - test.example.com
+                    enabled: true
+                    hsts_enabled: false
+                    hsts_subdomains: false
+                    http2_support: false
+                    id: 1
+                    meta: {}
+                    modified_on: 2024-10-09T01:38:52.000Z
+                    owner:
+                      avatar: ""
+                      created_on: 2024-10-09T00:59:56.000Z
+                      email: admin@example.com
+                      id: 1
+                      is_disabled: false
+                      modified_on: 2024-10-09T00:59:56.000Z
+                      name: Administrator
+                      nickname: Admin
+                      roles:
+                      - admin
+                    owner_user_id: 1
+                    ssl_forced: false
+              schema:
+                $ref: "#/components/schemas/create404Host_201_response"
+          description: 201 response
+      security:
+      - bearerAuth:
+        - dead_hosts.manage
+      summary: Create a 404 Host
+      tags:
+      - 404-hosts
+  /nginx/dead-hosts/{hostID}:
+    delete:
+      operationId: deleteDeadHost
+      parameters:
+      - description: The ID of the 404 Host
+        example: 2
+        explode: false
+        in: path
+        name: hostID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value: true
+              schema:
+                type: boolean
+          description: 200 response
+      security:
+      - bearerAuth:
+        - dead_hosts.manage
+      summary: Delete a 404 Host
+      tags:
+      - 404-hosts
+    get:
+      operationId: getDeadHost
+      parameters:
+      - description: The ID of the 404 Host
+        example: 1
+        explode: false
+        in: path
+        name: hostID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    advanced_config: ""
+                    certificate_id: 0
+                    created_on: 2024-10-09T01:38:52.000Z
+                    domain_names:
+                    - test.example.com
+                    enabled: true
+                    hsts_enabled: false
+                    hsts_subdomains: false
+                    http2_support: false
+                    id: 1
+                    meta:
+                      nginx_err: null
+                      nginx_online: true
+                    modified_on: 2024-10-09T01:38:52.000Z
+                    owner_user_id: 1
+                    ssl_forced: false
+              schema:
+                $ref: "#/components/schemas/create404Host_201_response"
+          description: 200 response
+      security:
+      - bearerAuth:
+        - dead_hosts.view
+      summary: Get a 404 Host
+      tags:
+      - 404-hosts
+    put:
+      operationId: updateDeadHost
+      parameters:
+      - description: The ID of the 404 Host
+        example: 2
+        explode: false
+        in: path
+        name: hostID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/updateDeadHost_request"
+        description: 404 Host Payload
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    advanced_config: ""
+                    certificate: null
+                    certificate_id: 0
+                    created_on: 2024-10-09T01:38:52.000Z
+                    domain_names:
+                    - test.example.com
+                    enabled: true
+                    hsts_enabled: false
+                    hsts_subdomains: false
+                    http2_support: false
+                    id: 1
+                    meta:
+                      nginx_err: null
+                      nginx_online: true
+                    modified_on: 2024-10-09T01:46:06.000Z
+                    owner:
+                      avatar: ""
+                      created_on: 2024-10-09T00:59:56.000Z
+                      email: admin@example.com
+                      id: 1
+                      is_disabled: false
+                      modified_on: 2024-10-09T00:59:56.000Z
+                      name: Administrator
+                      nickname: Admin
+                      roles:
+                      - admin
+                    owner_user_id: 1
+                    ssl_forced: false
+              schema:
+                $ref: "#/components/schemas/create404Host_201_response"
+          description: 200 response
+      security:
+      - bearerAuth:
+        - dead_hosts.manage
+      summary: Update a 404 Host
+      tags:
+      - 404-hosts
+  /nginx/dead-hosts/{hostID}/disable:
+    post:
+      operationId: disableDeadHost
+      parameters:
+      - description: The ID of the 404 Host
+        example: 2
+        explode: false
+        in: path
+        name: hostID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value: true
+              schema:
+                type: boolean
+          description: 200 response
+        "400":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    error:
+                      code: 400
+                      message: Host is already disabled
+              schema:
+                $ref: "#/components/schemas/createCertificate_400_response"
+          description: 400 response
+      security:
+      - bearerAuth:
+        - dead_hosts.manage
+      summary: Disable a 404 Host
+      tags:
+      - 404-hosts
+  /nginx/dead-hosts/{hostID}/enable:
+    post:
+      operationId: enableDeadHost
+      parameters:
+      - description: The ID of the 404 Host
+        example: 2
+        explode: false
+        in: path
+        name: hostID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value: true
+              schema:
+                type: boolean
+          description: 200 response
+        "400":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    error:
+                      code: 400
+                      message: Host is already enabled
+              schema:
+                $ref: "#/components/schemas/createCertificate_400_response"
+          description: 400 response
+      security:
+      - bearerAuth:
+        - dead_hosts.manage
+      summary: Enable a 404 Host
+      tags:
+      - 404-hosts
+  /nginx/proxy-hosts:
+    get:
+      operationId: getProxyHosts
+      parameters:
+      - description: Expansions
+        explode: true
+        in: query
+        name: expand
+        required: false
+        schema:
+          enum:
+          - access_list
+          - owner
+          - certificate
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                  - access_list_id: 1
+                    advanced_config: ""
+                    allow_websocket_upgrade: false
+                    block_exploits: false
+                    caching_enabled: false
+                    certificate_id: 1
+                    created_on: 2025-10-28T01:10:26.000Z
+                    domain_names:
+                    - test.jc21com
+                    enabled: true
+                    forward_host: 127.0.0.1
+                    forward_port: 8081
+                    forward_scheme: http
+                    hsts_enabled: false
+                    hsts_subdomains: false
+                    http2_support: false
+                    id: 1
+                    locations: []
+                    meta:
+                      nginx_err: null
+                      nginx_online: true
+                    modified_on: 2025-10-28T04:07:16.000Z
+                    owner_user_id: 1
+                    ssl_forced: false
+                    trust_forwarded_proto: false
+              schema:
+                description: Proxy Hosts list
+                items:
+                  $ref: "#/components/schemas/getProxyHosts_200_response_inner"
+                type: array
+          description: 200 response
+      security:
+      - bearerAuth:
+        - proxy_hosts.view
+      summary: Get all proxy hosts
+      tags:
+      - proxy-hosts
+    post:
+      operationId: createProxyHost
+      requestBody:
+        content:
+          application/json:
+            example:
+              domain_names:
+              - test.example.com
+              forward_host: 127.0.0.1
+              forward_port: 8080
+              forward_scheme: http
+            schema:
+              $ref: "#/components/schemas/createProxyHost_request"
+        description: Proxy Host Payload
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    access_list: null
+                    access_list_id: 0
+                    advanced_config: ""
+                    allow_websocket_upgrade: false
+                    block_exploits: false
+                    caching_enabled: false
+                    certificate: null
+                    certificate_id: 0
+                    created_on: 2025-10-30T01:12:05.000Z
+                    domain_names:
+                    - test.example.com
+                    enabled: true
+                    forward_host: 127.0.0.1
+                    forward_port: 8080
+                    forward_scheme: http
+                    hsts_enabled: false
+                    hsts_subdomains: false
+                    http2_support: false
+                    id: 3
+                    locations: []
+                    meta: {}
+                    modified_on: 2025-10-30T01:12:05.000Z
+                    owner:
+                      avatar: //www.gravatar.com/avatar/6193176330f8d38747f038c170ddb193?default=mm
+                      created_on: 2025-10-28T00:50:24.000Z
+                      email: jc@jc21.com
+                      id: 1
+                      is_disabled: false
+                      modified_on: 2025-10-28T00:50:24.000Z
+                      name: jamiec
+                      nickname: jamiec
+                      roles:
+                      - admin
+                    owner_user_id: 1
+                    ssl_forced: false
+                    trust_forwarded_proto: false
+              schema:
+                $ref: "#/components/schemas/getProxyHosts_200_response_inner"
+          description: 201 response
+      security:
+      - bearerAuth:
+        - proxy_hosts.manage
+      summary: Create a Proxy Host
+      tags:
+      - proxy-hosts
+  /nginx/proxy-hosts/{hostID}:
+    delete:
+      operationId: deleteProxyHost
+      parameters:
+      - description: The ID of the Proxy Host
+        example: 2
+        explode: false
+        in: path
+        name: hostID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value: true
+              schema:
+                type: boolean
+          description: 200 response
+      security:
+      - bearerAuth:
+        - proxy_hosts.manage
+      summary: Delete a Proxy Host
+      tags:
+      - proxy-hosts
+    get:
+      operationId: getProxyHost
+      parameters:
+      - description: The ID of the Proxy Host
+        example: 1
+        explode: false
+        in: path
+        name: hostID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    access_list_id: 0
+                    advanced_config: ""
+                    allow_websocket_upgrade: false
+                    block_exploits: false
+                    caching_enabled: false
+                    certificate_id: 0
+                    created_on: 2025-10-30T01:12:05.000Z
+                    domain_names:
+                    - test.example.com
+                    enabled: true
+                    forward_host: 127.0.0.1
+                    forward_port: 8080
+                    forward_scheme: http
+                    hsts_enabled: false
+                    hsts_subdomains: false
+                    http2_support: false
+                    id: 3
+                    locations: []
+                    meta:
+                      nginx_err: null
+                      nginx_online: true
+                    modified_on: 2025-10-30T01:12:05.000Z
+                    owner:
+                      avatar: //www.gravatar.com/avatar/6193176330f8d38747f038c170ddb193?default=mm
+                      created_on: 2025-10-28T00:50:24.000Z
+                      email: jc@jc21.com
+                      id: 1
+                      is_disabled: false
+                      modified_on: 2025-10-28T00:50:24.000Z
+                      name: jamiec
+                      nickname: jamiec
+                      roles:
+                      - admin
+                    owner_user_id: 1
+                    ssl_forced: false
+                    trust_forwarded_proto: false
+              schema:
+                $ref: "#/components/schemas/getProxyHosts_200_response_inner"
+          description: 200 response
+      security:
+      - bearerAuth:
+        - proxy_hosts.view
+      summary: Get a Proxy Host
+      tags:
+      - proxy-hosts
+    put:
+      operationId: updateProxyHost
+      parameters:
+      - description: The ID of the Proxy Host
+        example: 2
+        explode: false
+        in: path
+        name: hostID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/updateProxyHost_request"
+        description: Proxy Host Payload
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    access_list: null
+                    access_list_id: 0
+                    advanced_config: ""
+                    allow_websocket_upgrade: false
+                    block_exploits: false
+                    caching_enabled: false
+                    certificate: null
+                    certificate_id: 0
+                    created_on: 2025-10-30T01:12:05.000Z
+                    domain_names:
+                    - test.example.com
+                    enabled: true
+                    forward_host: 127.0.0.1
+                    forward_port: 8080
+                    forward_scheme: http
+                    hsts_enabled: false
+                    hsts_subdomains: false
+                    http2_support: false
+                    id: 3
+                    locations: []
+                    meta:
+                      nginx_err: null
+                      nginx_online: true
+                    modified_on: 2025-10-30T01:17:06.000Z
+                    owner:
+                      avatar: //www.gravatar.com/avatar/6193176330f8d38747f038c170ddb193?default=mm
+                      created_on: 2025-10-28T00:50:24.000Z
+                      email: jc@jc21.com
+                      id: 1
+                      is_disabled: false
+                      modified_on: 2025-10-28T00:50:24.000Z
+                      name: jamiec
+                      nickname: jamiec
+                      roles:
+                      - admin
+                    owner_user_id: 1
+                    ssl_forced: false
+                    trust_forwarded_proto: false
+              schema:
+                $ref: "#/components/schemas/getProxyHosts_200_response_inner"
+          description: 200 response
+      security:
+      - bearerAuth:
+        - proxy_hosts.manage
+      summary: Update a Proxy Host
+      tags:
+      - proxy-hosts
+  /nginx/proxy-hosts/{hostID}/disable:
+    post:
+      operationId: disableProxyHost
+      parameters:
+      - description: The ID of the Proxy Host
+        example: 2
+        explode: false
+        in: path
+        name: hostID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value: true
+              schema:
+                type: boolean
+          description: 200 response
+        "400":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    error:
+                      code: 400
+                      message: Host is already disabled
+              schema:
+                $ref: "#/components/schemas/createCertificate_400_response"
+          description: 400 response
+      security:
+      - bearerAuth:
+        - proxy_hosts.manage
+      summary: Disable a Proxy Host
+      tags:
+      - proxy-hosts
+  /nginx/proxy-hosts/{hostID}/enable:
+    post:
+      operationId: enableProxyHost
+      parameters:
+      - description: The ID of the Proxy Host
+        example: 2
+        explode: false
+        in: path
+        name: hostID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value: true
+              schema:
+                type: boolean
+          description: 200 response
+        "400":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    error:
+                      code: 400
+                      message: Host is already enabled
+              schema:
+                $ref: "#/components/schemas/createCertificate_400_response"
+          description: 400 response
+      security:
+      - bearerAuth:
+        - proxy_hosts.manage
+      summary: Enable a Proxy Host
+      tags:
+      - proxy-hosts
+  /nginx/redirection-hosts:
+    get:
+      operationId: getRedirectionHosts
+      parameters:
+      - description: Expansions
+        explode: true
+        in: query
+        name: expand
+        required: false
+        schema:
+          enum:
+          - owner
+          - certificate
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                  - advanced_config: ""
+                    block_exploits: false
+                    certificate_id: 0
+                    created_on: 2024-10-09T01:13:12.000Z
+                    domain_names:
+                    - test.example.com
+                    enabled: true
+                    forward_domain_name: something-else.com
+                    forward_http_code: 301
+                    forward_scheme: http
+                    hsts_enabled: false
+                    hsts_subdomains: false
+                    http2_support: false
+                    id: 1
+                    meta:
+                      nginx_err: null
+                      nginx_online: true
+                    modified_on: 2024-10-09T01:13:13.000Z
+                    owner_user_id: 1
+                    preserve_path: false
+                    ssl_forced: false
+              schema:
+                description: Redirection Hosts list
+                items:
+                  $ref: "#/components/schemas/getRedirectionHosts_200_response_inner"
+                type: array
+          description: 200 response
+      security:
+      - bearerAuth:
+        - redirection_hosts.view
+      summary: Get all Redirection hosts
+      tags:
+      - redirection-hosts
+    post:
+      operationId: createRedirectionHost
+      requestBody:
+        content:
+          application/json:
+            example:
+              advanced_config: ""
+              block_exploits: false
+              certificate_id: 0
+              domain_names:
+              - test.example.com
+              forward_domain_name: example.com
+              forward_http_code: 301
+              forward_scheme: auto
+              hsts_enabled: false
+              hsts_subdomains: false
+              http2_support: false
+              meta: {}
+              preserve_path: false
+              ssl_forced: false
+            schema:
+              $ref: "#/components/schemas/createRedirectionHost_request"
+        description: Redirection Host Payload
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    advanced_config: ""
+                    block_exploits: false
+                    certificate: null
+                    certificate_id: 0
+                    created_on: 2025-10-30T01:27:04.000Z
+                    domain_names:
+                    - test.example.com
+                    enabled: true
+                    forward_domain_name: example.com
+                    forward_http_code: 301
+                    forward_scheme: auto
+                    hsts_enabled: false
+                    hsts_subdomains: false
+                    http2_support: false
+                    id: 2
+                    meta: {}
+                    modified_on: 2025-10-30T01:27:04.000Z
+                    owner:
+                      avatar: //www.gravatar.com/avatar/6193176330f8d38747f038c170ddb193?default=mm
+                      created_on: 2025-10-28T00:50:24.000Z
+                      email: jc@jc21.com
+                      id: 1
+                      is_disabled: false
+                      modified_on: 2025-10-28T00:50:24.000Z
+                      name: jamiec
+                      nickname: jamiec
+                      roles:
+                      - admin
+                    owner_user_id: 1
+                    preserve_path: false
+                    ssl_forced: false
+              schema:
+                $ref: "#/components/schemas/getRedirectionHosts_200_response_inner"
+          description: 201 response
+      security:
+      - bearerAuth:
+        - redirection_hosts.manage
+      summary: Create a Redirection Host
+      tags:
+      - redirection-hosts
+  /nginx/redirection-hosts/{hostID}:
+    delete:
+      operationId: deleteRedirectionHost
+      parameters:
+      - description: The ID of the Redirection Host
+        example: 2
+        explode: false
+        in: path
+        name: hostID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value: true
+              schema:
+                type: boolean
+          description: 200 response
+      security:
+      - bearerAuth:
+        - redirection_hosts.manage
+      summary: Delete a Redirection Host
+      tags:
+      - redirection-hosts
+    get:
+      operationId: getRedirectionHost
+      parameters:
+      - description: The ID of the Redirection Host
+        example: 1
+        explode: false
+        in: path
+        name: hostID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    advanced_config: ""
+                    block_exploits: false
+                    certificate_id: 0
+                    created_on: 2024-10-09T01:13:12.000Z
+                    domain_names:
+                    - test.example.com
+                    enabled: true
+                    forward_domain_name: something-else.com
+                    forward_http_code: 301
+                    forward_scheme: http
+                    hsts_enabled: false
+                    hsts_subdomains: false
+                    http2_support: false
+                    id: 1
+                    meta:
+                      nginx_err: null
+                      nginx_online: true
+                    modified_on: 2024-10-09T01:13:13.000Z
+                    owner_user_id: 1
+                    preserve_path: false
+                    ssl_forced: false
+              schema:
+                $ref: "#/components/schemas/getRedirectionHosts_200_response_inner"
+          description: 200 response
+      security:
+      - bearerAuth:
+        - redirection_hosts.view
+      summary: Get a Redirection Host
+      tags:
+      - redirection-hosts
+    put:
+      operationId: updateRedirectionHost
+      parameters:
+      - description: The ID of the Redirection Host
+        example: 2
+        explode: false
+        in: path
+        name: hostID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/updateRedirectionHost_request"
+        description: Redirection Host       Payload
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    advanced_config: ""
+                    block_exploits: false
+                    certificate: null
+                    certificate_id: 0
+                    created_on: 2024-10-09T01:13:12.000Z
+                    domain_names:
+                    - test.example.com
+                    enabled: true
+                    forward_domain_name: something-else.com
+                    forward_http_code: 301
+                    forward_scheme: http
+                    hsts_enabled: false
+                    hsts_subdomains: false
+                    http2_support: false
+                    id: 1
+                    meta:
+                      nginx_err: null
+                      nginx_online: true
+                    modified_on: 2024-10-09T01:18:11.000Z
+                    owner:
+                      avatar: ""
+                      created_on: 2024-10-09T00:59:56.000Z
+                      email: admin@example.com
+                      id: 1
+                      is_disabled: false
+                      modified_on: 2024-10-09T00:59:56.000Z
+                      name: Administrator
+                      nickname: Admin
+                      roles:
+                      - admin
+                    owner_user_id: 1
+                    preserve_path: false
+                    ssl_forced: false
+              schema:
+                $ref: "#/components/schemas/getRedirectionHosts_200_response_inner"
+          description: 200 response
+      security:
+      - bearerAuth:
+        - redirection_hosts.manage
+      summary: Update a Redirection Host
+      tags:
+      - redirection-hosts
+  /nginx/redirection-hosts/{hostID}/disable:
+    post:
+      operationId: disableRedirectionHost
+      parameters:
+      - description: The ID of the Redirection Host
+        example: 2
+        explode: false
+        in: path
+        name: hostID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value: true
+              schema:
+                type: boolean
+          description: 200 response
+        "400":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    error:
+                      code: 400
+                      message: Host is already disabled
+              schema:
+                $ref: "#/components/schemas/createCertificate_400_response"
+          description: 400 response
+      security:
+      - bearerAuth:
+        - redirection_hosts.manage
+      summary: Disable a Redirection Host
+      tags:
+      - redirection-hosts
+  /nginx/redirection-hosts/{hostID}/enable:
+    post:
+      operationId: enableRedirectionHost
+      parameters:
+      - description: The ID of the Redirection Host
+        example: 2
+        explode: false
+        in: path
+        name: hostID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value: true
+              schema:
+                type: boolean
+          description: 200 response
+        "400":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    error:
+                      code: 400
+                      message: Host is already enabled
+              schema:
+                $ref: "#/components/schemas/createCertificate_400_response"
+          description: 400 response
+      security:
+      - bearerAuth:
+        - redirection_hosts.manage
+      summary: Enable a Redirection Host
+      tags:
+      - redirection-hosts
+  /nginx/streams:
+    get:
+      operationId: getStreams
+      parameters:
+      - description: Expansions
+        explode: true
+        in: query
+        name: expand
+        required: false
+        schema:
+          enum:
+          - owner
+          - certificate
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                  - certificate_id: 0
+                    created_on: 2024-10-09T02:33:45.000Z
+                    enabled: true
+                    forwarding_host: router.internal
+                    forwarding_port: 80
+                    id: 1
+                    incoming_port: 9090
+                    meta:
+                      nginx_err: null
+                      nginx_online: true
+                    modified_on: 2024-10-09T02:33:45.000Z
+                    owner_user_id: 1
+                    tcp_forwarding: true
+                    udp_forwarding: false
+              schema:
+                description: Streams list
+                items:
+                  $ref: "#/components/schemas/getStreams_200_response_inner"
+                type: array
+          description: 200 response
+      security:
+      - bearerAuth:
+        - streams.view
+      summary: Get all streams
+      tags:
+      - streams
+    post:
+      operationId: createStream
+      requestBody:
+        content:
+          application/json:
+            example:
+              certificate_id: 0
+              forwarding_host: 127.0.0.1
+              forwarding_port: 8080
+              incoming_port: 8888
+              meta: {}
+              tcp_forwarding: true
+              udp_forwarding: false
+            schema:
+              $ref: "#/components/schemas/createStream_request"
+        description: Stream Payload
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    certificate_id: 0
+                    created_on: 2024-10-09T02:33:45.000Z
+                    enabled: true
+                    forwarding_host: router.internal
+                    forwarding_port: 80
+                    id: 1
+                    incoming_port: 9090
+                    meta:
+                      nginx_err: null
+                      nginx_online: true
+                    modified_on: 2024-10-09T02:33:45.000Z
+                    owner:
+                      avatar: ""
+                      created_on: 2024-10-09T02:33:16.000Z
+                      email: admin@example.com
+                      id: 1
+                      is_disabled: false
+                      modified_on: 2024-10-09T02:33:16.000Z
+                      name: Administrator
+                      nickname: Admin
+                      roles:
+                      - admin
+                    owner_user_id: 1
+                    tcp_forwarding: true
+                    udp_forwarding: false
+              schema:
+                $ref: "#/components/schemas/getStreams_200_response_inner"
+          description: 201 response
+      security:
+      - bearerAuth:
+        - streams.manage
+      summary: Create a Stream
+      tags:
+      - streams
+  /nginx/streams/{streamID}:
+    delete:
+      operationId: deleteStream
+      parameters:
+      - description: The ID of the Stream
+        example: 2
+        explode: false
+        in: path
+        name: streamID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value: true
+              schema:
+                type: boolean
+          description: 200 response
+      security:
+      - bearerAuth:
+        - streams.manage
+      summary: Delete a Stream
+      tags:
+      - streams
+    get:
+      operationId: getStream
+      parameters:
+      - description: The ID of the Stream
+        example: 2
+        explode: false
+        in: path
+        name: streamID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    certificate_id: 0
+                    created_on: 2024-10-09T02:33:45.000Z
+                    enabled: true
+                    forwarding_host: router.internal
+                    forwarding_port: 80
+                    id: 1
+                    incoming_port: 9090
+                    meta:
+                      nginx_err: null
+                      nginx_online: true
+                    modified_on: 2024-10-09T02:33:45.000Z
+                    owner_user_id: 1
+                    tcp_forwarding: true
+                    udp_forwarding: false
+              schema:
+                $ref: "#/components/schemas/getStreams_200_response_inner"
+          description: 200 response
+      security:
+      - bearerAuth:
+        - streams.view
+      summary: Get a Stream
+      tags:
+      - streams
+    put:
+      operationId: updateStream
+      parameters:
+      - description: The ID of the Stream
+        example: 2
+        explode: false
+        in: path
+        name: streamID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/updateStream_request"
+        description: Stream Payload
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    certificate_id: 0
+                    created_on: 2024-10-09T02:33:45.000Z
+                    enabled: true
+                    forwarding_host: router.internal
+                    forwarding_port: 80
+                    id: 1
+                    incoming_port: 9090
+                    meta:
+                      nginx_err: null
+                      nginx_online: true
+                    modified_on: 2024-10-09T02:33:45.000Z
+                    owner:
+                      avatar: ""
+                      created_on: 2024-10-09T02:33:16.000Z
+                      email: admin@example.com
+                      id: 1
+                      is_disabled: false
+                      modified_on: 2024-10-09T02:33:16.000Z
+                      name: Administrator
+                      nickname: Admin
+                      roles:
+                      - admin
+                    owner_user_id: 1
+                    tcp_forwarding: true
+                    udp_forwarding: false
+              schema:
+                $ref: "#/components/schemas/getStreams_200_response_inner"
+          description: 200 response
+      security:
+      - bearerAuth:
+        - streams.manage
+      summary: Update a Stream
+      tags:
+      - streams
+  /nginx/streams/{streamID}/disable:
+    post:
+      operationId: disableStream
+      parameters:
+      - description: The ID of the Stream
+        example: 2
+        explode: false
+        in: path
+        name: streamID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value: true
+              schema:
+                type: boolean
+          description: 200 response
+        "400":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    error:
+                      code: 400
+                      message: Host is already disabled
+              schema:
+                $ref: "#/components/schemas/createCertificate_400_response"
+          description: 400 response
+      security:
+      - bearerAuth:
+        - streams.manage
+      summary: Disable a Stream
+      tags:
+      - streams
+  /nginx/streams/{streamID}/enable:
+    post:
+      operationId: enableStream
+      parameters:
+      - description: The ID of the Stream
+        example: 2
+        explode: false
+        in: path
+        name: streamID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value: true
+              schema:
+                type: boolean
+          description: 200 response
+        "400":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    error:
+                      code: 400
+                      message: Host is already enabled
+              schema:
+                $ref: "#/components/schemas/createCertificate_400_response"
+          description: 400 response
+      security:
+      - bearerAuth:
+        - streams.manage
+      summary: Enable a Stream
+      tags:
+      - streams
+  /reports/hosts:
+    get:
+      operationId: reportsHosts
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    dead: 1
+                    proxy: 20
+                    redirection: 1
+                    stream: 0
+              schema:
+                $ref: "#/components/schemas/reportsHosts_200_response"
+          description: 200 response
+      security:
+      - bearerAuth: []
+      summary: Report on Host Statistics
+      tags:
+      - reports
+  /schema:
+    get:
+      operationId: schema
+      responses:
+        "200":
+          description: 200 response
+      summary: Returns this swagger API schema
+      tags:
+      - public
+  /settings:
+    get:
+      operationId: getSettings
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                  - description: What to show when Nginx is hit with an unknown Host
+                    id: default-site
+                    meta: {}
+                    name: Default Site
+                    value: congratulations
+              schema:
+                description: Setting list
+                items:
+                  $ref: "#/components/schemas/getSettings_200_response_inner"
+                type: array
+          description: 200 response
+      security:
+      - bearerAuth:
+        - admin
+      summary: Get all settings
+      tags:
+      - settings
+  /settings/{settingID}:
+    get:
+      operationId: getSetting
+      parameters:
+      - description: Setting ID
+        example: default-site
+        explode: false
+        in: path
+        name: settingID
+        required: true
+        schema:
+          minLength: 1
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    description: What to show when Nginx is hit with an unknown Host
+                    id: default-site
+                    meta: {}
+                    name: Default Site
+                    value: congratulations
+              schema:
+                $ref: "#/components/schemas/getSetting_200_response"
+          description: 200 response
+      security:
+      - bearerAuth:
+        - admin
+      summary: Get a setting
+      tags:
+      - settings
+    put:
+      operationId: updateSetting
+      parameters:
+      - description: Setting ID
+        example: default-site
+        explode: false
+        in: path
+        name: settingID
+        required: true
+        schema:
+          enum:
+          - default-site
+          minLength: 1
+          type: string
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            example:
+              meta: {}
+              value: congratulations
+            schema:
+              $ref: "#/components/schemas/updateSetting_request"
+        description: Setting Payload
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    description: What to show when Nginx is hit with an unknown Host
+                    id: default-site
+                    meta: {}
+                    name: Default Site
+                    value: congratulations
+              schema:
+                $ref: "#/components/schemas/getSetting_200_response"
+          description: 200 response
+      security:
+      - bearerAuth:
+        - admin
+      summary: Update a setting
+      tags:
+      - settings
+  /setup/database:
+    post:
+      operationId: setupDatabase
+      requestBody:
+        content:
+          application/json:
+            example:
+              driver: mysql
+              host: db
+              name: npm
+              password: npm
+              port: 3306
+              username: npm
+            schema:
+              $ref: "#/components/schemas/setupDatabase_request"
+        description: Database Connection Payload
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value: true
+              schema:
+                type: boolean
+          description: 200 response
+      summary: Set the database connection. Only available before a database has been
+        configured
+      tags:
+      - public
+  /tokens:
+    get:
+      operationId: refreshToken
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    expires: 2025-02-04T20:40:46.340Z
+                    token: eyJhbGciOiJSUzUxMiIsInR5cCI6IkpXVCJ9.ey...xaHKYr3Kk6MvkUjcC4
+              schema:
+                $ref: "#/components/schemas/refreshToken_200_response"
+          description: 200 response
+      security:
+      - bearerAuth: []
+      summary: Refresh your access token
+      tags:
+      - tokens
+    post:
+      operationId: requestToken
+      requestBody:
+        content:
+          application/json:
+            example:
+              identity: me@example.com
+              secret: bigredhorsebanana
+            schema:
+              $ref: "#/components/schemas/requestToken_request"
+        description: Credentials Payload
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    expires: 2025-02-04T20:40:46.340Z
+                    token: eyJhbGciOiJSUzUxMiIsInR5cCI6IkpXVCJ9.ey...xaHKYr3Kk6MvkUjcC4
+              schema:
+                $ref: "#/components/schemas/requestToken_200_response"
+          description: 200 response
+      summary: Request a new access token from credentials
+      tags:
+      - tokens
+  /tokens/2fa:
+    post:
+      operationId: loginWith2FA
+      requestBody:
+        content:
+          application/json:
+            example:
+              challenge_token: eyJhbGciOiJSUzUxMiIsInR5cCI6IkpXVCJ9.ey...xaHKYr3Kk6MvkUjcC4
+              code: "012345"
+            schema:
+              $ref: "#/components/schemas/loginWith2FA_request"
+        description: 2fa Challenge Payload
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    expires: 2025-02-04T20:40:46.340Z
+                    token: eyJhbGciOiJSUzUxMiIsInR5cCI6IkpXVCJ9.ey...xaHKYr3Kk6MvkUjcC4
+              schema:
+                $ref: "#/components/schemas/refreshToken_200_response"
+          description: 200 response
+      summary: Verify 2FA code and get full token
+      tags:
+      - tokens
+  /users:
+    get:
+      operationId: getUsers
+      parameters:
+      - description: Expansions
+        explode: true
+        in: query
+        name: expand
+        required: false
+        schema:
+          enum:
+          - permissions
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                  - avatar: //www.gravatar.com/avatar/6193176330f8d38747f038c170ddb193?default=mm
+                    created_on: 2020-01-30T09:36:08.000Z
+                    email: jc@jc21.com
+                    id: 1
+                    is_disabled: false
+                    modified_on: 2020-01-30T09:41:04.000Z
+                    name: Jamie Curnow
+                    nickname: James
+                    roles:
+                    - admin
+                withPermissions:
+                  value:
+                  - avatar: //www.gravatar.com/avatar/6193176330f8d38747f038c170ddb193?default=mm
+                    created_on: 2020-01-30T09:36:08.000Z
+                    email: jc@jc21.com
+                    id: 1
+                    is_disabled: false
+                    modified_on: 2020-01-30T09:41:04.000Z
+                    name: Jamie Curnow
+                    nickname: James
+                    permissions:
+                      access_lists: manage
+                      certificates: manage
+                      dead_hosts: manage
+                      proxy_hosts: manage
+                      redirection_hosts: manage
+                      streams: manage
+                      visibility: all
+                    roles:
+                    - admin
+              schema:
+                description: User list
+                items:
+                  $ref: "#/components/schemas/getAuditLogs_200_response_inner_user"
+                type: array
+          description: 200 response
+      security:
+      - bearerAuth:
+        - admin
+      summary: Get all users
+      tags:
+      - users
+    post:
+      operationId: createUser
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/createUser_request"
+        description: User Payload
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    avatar: //www.gravatar.com/avatar/6193176330f8d38747f038c170ddb193?default=mm
+                    created_on: 2020-01-30T09:41:04.000Z
+                    email: jc@jc21.com
+                    id: 2
+                    is_disabled: false
+                    modified_on: 2020-01-30T09:41:04.000Z
+                    name: Jamie Curnow
+                    nickname: James
+                    permissions:
+                      access_lists: manage
+                      certificates: manage
+                      created_on: 2020-01-30T09:41:04.000Z
+                      dead_hosts: manage
+                      id: 3
+                      modified_on: 2020-01-30T09:41:04.000Z
+                      proxy_hosts: manage
+                      redirection_hosts: manage
+                      streams: manage
+                      user_id: 2
+                      visibility: user
+                    roles:
+                    - admin
+              schema:
+                $ref: "#/components/schemas/getAuditLogs_200_response_inner_user"
+          description: 201 response
+      security:
+      - bearerAuth:
+        - admin
+      summary: Create a User
+      tags:
+      - users
+  /users/{userID}:
+    delete:
+      operationId: deleteUser
+      parameters:
+      - description: User ID
+        example: 2
+        explode: false
+        in: path
+        name: userID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value: true
+              schema:
+                type: boolean
+          description: 200 response
+      security:
+      - bearerAuth:
+        - admin
+      summary: Delete a User
+      tags:
+      - users
+    get:
+      operationId: getUser
+      parameters:
+      - description: User ID or 'me' for yourself
+        example: 1
+        explode: false
+        in: path
+        name: userID
+        required: true
+        schema:
+          $ref: "#/components/schemas/getUser_userID_parameter"
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    avatar: //www.gravatar.com/avatar/6193176330f8d38747f038c170ddb193?default=mm
+                    created_on: 2020-01-30T09:36:08.000Z
+                    email: jc@jc21.com
+                    id: 1
+                    is_disabled: false
+                    modified_on: 2020-01-30T09:41:04.000Z
+                    name: Jamie Curnow
+                    nickname: James
+                    roles:
+                    - admin
+              schema:
+                $ref: "#/components/schemas/getAuditLogs_200_response_inner_user"
+          description: 200 response
+      security:
+      - bearerAuth:
+        - admin
+      summary: Get a user
+      tags:
+      - users
+    put:
+      operationId: updateUser
+      parameters:
+      - description: User ID or 'me' for yourself
+        example: 2
+        explode: false
+        in: path
+        name: userID
+        required: true
+        schema:
+          $ref: "#/components/schemas/getUser_userID_parameter"
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/updateUser_request"
+        description: User Payload
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    avatar: //www.gravatar.com/avatar/6193176330f8d38747f038c170ddb193?default=mm
+                    created_on: 2020-01-30T09:36:08.000Z
+                    email: jc@jc21.com
+                    id: 2
+                    is_disabled: false
+                    modified_on: 2020-01-30T09:41:04.000Z
+                    name: Jamie Curnow
+                    nickname: James
+                    roles:
+                    - admin
+              schema:
+                $ref: "#/components/schemas/getAuditLogs_200_response_inner_user"
+          description: 200 response
+      security:
+      - bearerAuth:
+        - admin
+      summary: Update a User
+      tags:
+      - users
+  /users/{userID}/2fa:
+    delete:
+      operationId: disableUser2fa
+      parameters:
+      - description: User ID
+        example: 2
+        explode: false
+        in: path
+        name: userID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      - description: 2fa Code
+        example: "012345"
+        explode: true
+        in: query
+        name: code
+        required: true
+        schema:
+          example: "012345"
+          maxLength: 6
+          minLength: 6
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value: true
+              schema:
+                type: boolean
+          description: 200 response
+      summary: Disable 2fa for user
+      tags:
+      - users
+    get:
+      operationId: getUser2faStatus
+      parameters:
+      - description: User ID
+        example: 2
+        explode: false
+        in: path
+        name: userID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    backup_codes_remaining: 0
+                    enabled: false
+              schema:
+                $ref: "#/components/schemas/getUser2faStatus_200_response"
+          description: 200 response
+      security:
+      - bearerAuth: []
+      summary: Get user 2fa Status
+      tags:
+      - users
+    post:
+      operationId: setupUser2fa
+      parameters:
+      - description: User ID
+        example: 2
+        explode: false
+        in: path
+        name: userID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    otpauth_url: otpauth://totp/Nginx%20Proxy%20Manager:jc%40jc21.com?secret=JZYCEBIEEJYUGPQM&period=30&digits=6&algorithm=SHA1&issuer=Nginx%20Proxy%20Manager
+                    secret: JZYCEBIEEJYUGPQM
+              schema:
+                $ref: "#/components/schemas/setupUser2fa_200_response"
+          description: 200 response
+      summary: "Start 2FA setup, returns QR code URL"
+      tags:
+      - users
+  /users/{userID}/2fa/backup-codes:
+    post:
+      operationId: regenUser2faCodes
+      parameters:
+      - description: User ID
+        example: 2
+        explode: false
+        in: path
+        name: userID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            example:
+              code: "123456"
+            schema:
+              $ref: "#/components/schemas/regenUser2faCodes_request"
+        description: Verification Payload
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    backup_codes:
+                    - 6CD7CB06
+                    - 495302F3
+                    - D8037852
+                    - A6FFC956
+                    - BC1A1851
+                    - A05E644F
+                    - A406D2E8
+                    - 0AE3C522
+              schema:
+                $ref: "#/components/schemas/regenUser2faCodes_200_response"
+          description: 200 response
+      summary: Regenerate 2FA backup codes
+      tags:
+      - users
+  /users/{userID}/2fa/enable:
+    post:
+      operationId: enableUser2fa
+      parameters:
+      - description: User ID
+        example: 2
+        explode: false
+        in: path
+        name: userID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            example:
+              code: "123456"
+            schema:
+              $ref: "#/components/schemas/regenUser2faCodes_request"
+        description: Verification Payload
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    backup_codes:
+                    - 6CD7CB06
+                    - 495302F3
+                    - D8037852
+                    - A6FFC956
+                    - BC1A1851
+                    - A05E644F
+                    - A406D2E8
+                    - 0AE3C522
+              schema:
+                $ref: "#/components/schemas/regenUser2faCodes_200_response"
+          description: 200 response
+      summary: Verify code and enable 2FA
+      tags:
+      - users
+  /users/{userID}/auth:
+    put:
+      operationId: updateUserAuth
+      parameters:
+      - description: User ID or 'me' for yourself
+        example: 2
+        explode: false
+        in: path
+        name: userID
+        required: true
+        schema:
+          $ref: "#/components/schemas/getUser_userID_parameter"
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/updateUserAuth_request"
+        description: Auth Payload
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value: true
+              schema:
+                type: boolean
+          description: 200 response
+      security:
+      - bearerAuth:
+        - admin
+      summary: Update a User's Authentication
+      tags:
+      - users
+  /users/{userID}/login:
+    post:
+      operationId: loginAsUser
+      parameters:
+      - description: User ID
+        example: 2
+        explode: false
+        in: path
+        name: userID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    expires: 2020-01-31T10:56:23.239Z
+                    token: eyJhbGciOiJSUzI1NiIsInR...16OjT8B3NLyXg
+                    user:
+                      avatar: //www.gravatar.com/avatar/3c8d73f45fd8763f827b964c76e6032a?default=mm
+                      created_on: 2020-01-30T10:43:44.000Z
+                      email: user2@example.com
+                      id: 1
+                      is_disabled: false
+                      modified_on: 2020-01-30T10:43:44.000Z
+                      name: John Doe
+                      nickname: Jonny
+                      roles: []
+              schema:
+                $ref: "#/components/schemas/loginAsUser_200_response"
+          description: 200 response
+      security:
+      - bearerAuth:
+        - admin
+      summary: Login as this user
+      tags:
+      - users
+  /users/{userID}/permissions:
+    put:
+      operationId: updateUserPermissions
+      parameters:
+      - description: User ID
+        example: 2
+        explode: false
+        in: path
+        name: userID
+        required: true
+        schema:
+          minimum: 1
+          type: integer
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            example:
+              access_lists: view
+              certificates: hidden
+              dead_hosts: hidden
+              meta:
+                proxy_host_ids:
+                - 1
+              proxy_hosts: manage
+              redirection_hosts: hidden
+              streams: hidden
+              visibility: all
+            schema:
+              $ref: "#/components/schemas/updateUserPermissions_request"
+        description: Permissions Payload
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value: true
+              schema:
+                type: boolean
+          description: 200 response
+      security:
+      - bearerAuth:
+        - admin
+      summary: Update a User's Permissions
+      tags:
+      - users
+  /version/check:
+    get:
+      operationId: checkVersion
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    current: v2.12.0
+                    latest: v2.13.4
+                    update_available: true
+              schema:
+                $ref: "#/components/schemas/checkVersion_200_response"
+          description: 200 response
+      summary: Returns any new version data from github
+      tags:
+      - public
+components:
+  schemas:
+    getAuditLogs_200_response_inner_user_permissions:
+      description: Permissions if expanded in request
+      example:
+        access_lists: hidden
+        certificates: view
+        visibility: all
+        streams: manage
+        redirection_hosts: manage
+        dead_hosts: manage
+        proxy_hosts: manage
+      properties:
+        access_lists:
+          description: Access Lists access level
+          example: hidden
+          pattern: ^(manage|view|hidden)$
+        certificates:
+          description: Certificates access level
+          example: view
+          pattern: ^(manage|view|hidden)$
+        dead_hosts:
+          description: Dead Hosts access level
+          example: manage
+          pattern: ^(manage|view|hidden)$
+        proxy_hosts:
+          description: Proxy Hosts access level
+          example: manage
+          pattern: ^(manage|view|hidden)$
+        redirection_hosts:
+          description: Redirection Hosts access level
+          example: manage
+          pattern: ^(manage|view|hidden)$
+        streams:
+          description: Streams access level
+          example: manage
+          pattern: ^(manage|view|hidden)$
+        visibility:
+          description: Visibility level
+          example: all
+          pattern: ^(all|user)$
+      required:
+      - access_lists
+      - certificates
+      - dead_hosts
+      - proxy_hosts
+      - redirection_hosts
+      - streams
+      - visibility
+    getSetting_200_response:
+      additionalProperties: {}
+      description: Setting object
+      example:
+        meta:
+          html: <h1>404</h1>
+          redirect: http://example.com
+        name: Default Site
+        description: What to show when Nginx is hit with an unknown Host
+        id: default-site
+        value: congratulations
+      properties:
+        description:
+          description: Meaningful description
+          example: What to show when Nginx is hit with an unknown Host
+          minLength: 1
+        id:
+          description: Setting ID
+          example: default-site
+          minLength: 1
+        meta:
+          description: Extra metadata
+          example:
+            html: <h1>404</h1>
+            redirect: http://example.com
+        name:
+          description: Setting Display Name
+          example: Default Site
+          minLength: 1
+        value:
+          $ref: "#/components/schemas/getSetting_200_response_value"
+      required:
+      - description
+      - id
+      - meta
+      - name
+      - value
+    getLogTail_200_response:
+      additionalProperties: {}
+      description: The last N lines of a log source
+      example:
+        size: 4096
+        exists: true
+        truncated: false
+        lines:
+        - "2026-01-01T00:00:00.000Z INFO    [Global   ] Backend PID 1 listening on\
+          \ port 3000 ..."
+      properties:
+        exists:
+          description: False when the underlying log file does not exist yet
+          example: true
+        lines:
+          example:
+          - "2026-01-01T00:00:00.000Z INFO    [Global   ] Backend PID 1 listening\
+            \ on port 3000 ..."
+          items: {}
+        size:
+          description: Size in bytes of the underlying log file
+          example: 4096
+        truncated:
+          description: True when the file is larger than the maximum amount of data
+            scanned per request
+          example: false
+      required:
+      - exists
+      - lines
+      - size
+      - truncated
+    loginAsUser_200_response:
+      additionalProperties: {}
+      description: Login object
+      example:
+        expires: 2020-01-30T10:43:44.000Z
+        user:
+          modified_on: 2020-01-30T09:41:04.000Z
+          created_on: 2020-01-30T09:36:08.000Z
+          permissions:
+            access_lists: hidden
+            certificates: view
+            visibility: all
+            streams: manage
+            redirection_hosts: manage
+            dead_hosts: manage
+            proxy_hosts: manage
+          is_disabled: true
+          roles:
+          - admin
+          name: Jamie Curnow
+          nickname: James
+          avatar: //www.gravatar.com/avatar/6193176330f8d38747f038c170ddb193?default=mm
+          id: 1
+          email: jc@jc21.com
+        token: eyJhbGciOiJSUzUxMiIsInR5cCI6IkpXVCJ9.ey...xaHKYr3Kk6MvkUjcC4
+      properties:
+        expires:
+          description: Token Expiry Timestamp
+          example: 2020-01-30T10:43:44.000Z
+        token:
+          description: JWT Token
+          example: eyJhbGciOiJSUzUxMiIsInR5cCI6IkpXVCJ9.ey...xaHKYr3Kk6MvkUjcC4
+        user:
+          $ref: "#/components/schemas/getAuditLogs_200_response_inner_user"
+      required:
+      - expires
+      - token
+      - user
+    getLogSources_200_response_hosts_proxy_inner:
+      properties:
+        id:
+          description: Unique identifier
+          example: 11
+          minimum: 1
+          readOnly: true
+        label:
+          example: example.com
+      required:
+      - id
+      - label
+    createCertificate_request:
+      additionalProperties: {}
+      properties:
+        domain_names:
+          description: Domain Names separated by a comma
+          example:
+          - example.com
+          - www.example.com
+          items:
+            pattern: "^[^&| @!#%^();:/\\\\}{=+?<>,~`'\"\\s\\p{Cc}]+$"
+          maxItems: 100
+          uniqueItems: true
+        meta:
+          $ref: "#/components/schemas/createCertificate_request_meta"
+        nice_name:
+          description: Nice Name for the custom certificate
+          example: My Custom Cert
+        provider:
+          example: letsencrypt
+          pattern: ^(letsencrypt|other)$
+      required:
+      - provider
+    regenUser2faCodes_request:
+      additionalProperties: {}
+      properties:
+        code:
+          example: "123456"
+          maxLength: 8
+          minLength: 6
+      required:
+      - code
+    getAuditLogs_200_response_inner_user:
+      additionalProperties: {}
+      description: User object
+      example:
+        modified_on: 2020-01-30T09:41:04.000Z
+        created_on: 2020-01-30T09:36:08.000Z
+        permissions:
+          access_lists: hidden
+          certificates: view
+          visibility: all
+          streams: manage
+          redirection_hosts: manage
+          dead_hosts: manage
+          proxy_hosts: manage
+        is_disabled: true
+        roles:
+        - admin
+        name: Jamie Curnow
+        nickname: James
+        avatar: //www.gravatar.com/avatar/6193176330f8d38747f038c170ddb193?default=mm
+        id: 1
+        email: jc@jc21.com
+      properties:
+        avatar:
+          description: "Gravatar URL based on email, without scheme"
+          example: //www.gravatar.com/avatar/6193176330f8d38747f038c170ddb193?default=mm
+        created_on:
+          description: Created Date
+          example: 2020-01-30T09:36:08.000Z
+        email:
+          description: Email
+          example: jc@jc21.com
+          minLength: 3
+        id:
+          description: User ID
+          example: 1
+          minimum: 1
+        is_disabled:
+          description: Is user Disabled
+          example: true
+        modified_on:
+          description: Modified Date
+          example: 2020-01-30T09:41:04.000Z
+        name:
+          description: Name
+          example: Jamie Curnow
+          minLength: 1
+        nickname:
+          description: Nickname
+          example: James
+        permissions:
+          $ref: "#/components/schemas/getAuditLogs_200_response_inner_user_permissions"
+        roles:
+          description: Roles applied
+          example:
+          - admin
+          items: {}
+      required:
+      - avatar
+      - created_on
+      - email
+      - id
+      - is_disabled
+      - modified_on
+      - name
+      - nickname
+      - roles
+    validateCertificates_200_response_certificate:
+      additionalProperties: {}
+      example:
+        dates:
+          from: 1728448218
+          to: 1736224217
+        cn: example.com
+        issuer: "C = US, O = Let's Encrypt, CN = E5"
+      properties:
+        cn:
+          example: example.com
+        dates:
+          $ref: "#/components/schemas/validateCertificates_200_response_certificate_dates"
+        issuer:
+          example: "C = US, O = Let's Encrypt, CN = E5"
+      required:
+      - cn
+      - dates
+      - issuer
+    getSetting_200_response_value:
+      anyOf:
+      - minLength: 1
+      - {}
+      - {}
+      - {}
+      - items: {}
+      description: Value in almost any form
+      example: congratulations
+    getSettings_200_response_inner_value:
+      anyOf:
+      - minLength: 1
+        type: string
+      - {}
+      - {}
+      - {}
+      - items: {}
+      description: Value in almost any form
+      example: congratulations
+    updateStream_request:
+      additionalProperties: {}
+      minProperties: 1
+      properties:
+        certificate_id:
+          $ref: "#/components/schemas/create404Host_request_certificate_id"
+        forwarding_host:
+          $ref: "#/components/schemas/getStreams_200_response_inner_forwarding_host"
+        forwarding_port:
+          example: 80
+          maximum: 65535
+          minimum: 1
+        incoming_port:
+          example: 9090
+          maximum: 65535
+          minimum: 1
+        meta:
+          example: {}
+          type: object
+        tcp_forwarding:
+          example: true
+          type: boolean
+        udp_forwarding:
+          example: false
+          type: boolean
+    validateCertificates_200_response:
+      additionalProperties: {}
+      example:
+        certificate_key: true
+        certificate:
+          dates:
+            from: 1728448218
+            to: 1736224217
+          cn: example.com
+          issuer: "C = US, O = Let's Encrypt, CN = E5"
+      properties:
+        certificate:
+          $ref: "#/components/schemas/validateCertificates_200_response_certificate"
+        certificate_key:
+          example: true
+          type: boolean
+      required:
+      - certificate
+      - certificate_key
+    updateUserAuth_request:
+      properties:
+        current:
+          example: changeme
+          maxLength: 64
+          minLength: 1
+          type: string
+        secret:
+          example: mySuperN3wP@ssword!
+          maxLength: 64
+          minLength: 8
+          type: string
+        type:
+          example: password
+          pattern: ^password$
+          type: string
+      required:
+      - secret
+      - type
+    createStream_request:
+      additionalProperties: {}
+      properties:
+        certificate_id:
+          $ref: "#/components/schemas/create404Host_request_certificate_id"
+        domain_names:
+          description: Domain Names separated by a comma
+          example:
+          - example.com
+          - www.example.com
+          items:
+            pattern: "^[^&| @!#%^();:/\\\\}{=+?<>,~`'\"\\s\\p{Cc}]+$"
+            type: string
+          maxItems: 100
+          minItems: 1
+          uniqueItems: true
+        forwarding_host:
+          $ref: "#/components/schemas/getStreams_200_response_inner_forwarding_host"
+        forwarding_port:
+          example: 80
+          maximum: 65535
+          minimum: 1
+        incoming_port:
+          example: 9090
+          maximum: 65535
+          minimum: 1
+        meta:
+          example: {}
+          type: object
+        tcp_forwarding:
+          example: true
+          type: boolean
+        udp_forwarding:
+          example: false
+          type: boolean
+      required:
+      - forwarding_host
+      - forwarding_port
+      - incoming_port
+    updateDeadHost_request:
+      additionalProperties: {}
+      minProperties: 1
+      properties:
+        advanced_config:
+          example: ""
+          type: string
+        certificate_id:
+          $ref: "#/components/schemas/create404Host_request_certificate_id"
+        domain_names:
+          description: Domain Names separated by a comma
+          example:
+          - example.com
+          - www.example.com
+          items:
+            pattern: "^[^&| @!#%^();:/\\\\}{=+?<>,~`'\"\\s\\p{Cc}]+$"
+            type: string
+          maxItems: 100
+          minItems: 1
+          uniqueItems: true
+        hsts_enabled:
+          description: Is HSTS Enabled
+          example: true
+          type: boolean
+        hsts_subdomains:
+          description: Is HSTS applicable to all subdomains
+          example: true
+          type: boolean
+        http2_support:
+          description: HTTP2 Protocol Support
+          example: true
+          type: boolean
+        meta:
+          example: {}
+          type: object
+        ssl_forced:
+          description: Is SSL Forced
+          example: true
+          type: boolean
+    validateCertificates_request:
+      additionalProperties: {}
+      properties:
+        certificate:
+          example: |-
+            -----BEGIN CERTIFICATE-----
+            MIID...-----END CERTIFICATE-----
+        certificate_key:
+          example: |-
+            -----BEGIN CERTIFICATE-----
+            MIID...-----END CERTIFICATE-----
+        intermediate_certificate:
+          example: |-
+            -----BEGIN CERTIFICATE-----
+            MIID...-----END CERTIFICATE-----
+      required:
+      - certificate
+      - certificate_key
+    getProxyHosts_200_response_inner_certificate:
+      additionalProperties: {}
+      description: Certificate object
+      example:
+        modified_on: 2025-10-28T04:17:54.000Z
+        owner:
+          modified_on: 2020-01-30T09:41:04.000Z
+          created_on: 2020-01-30T09:36:08.000Z
+          permissions:
+            access_lists: hidden
+            certificates: view
+            visibility: all
+            streams: manage
+            redirection_hosts: manage
+            dead_hosts: manage
+            proxy_hosts: manage
+          is_disabled: true
+          roles:
+          - admin
+          name: Jamie Curnow
+          nickname: James
+          avatar: //www.gravatar.com/avatar/6193176330f8d38747f038c170ddb193?default=mm
+          id: 1
+          email: jc@jc21.com
+        created_on: 2025-10-28T04:17:54.000Z
+        owner_user_id: 2
+        provider: letsencrypt
+        meta:
+          dns_challenge: false
+        expires_on: 2025-10-28T04:17:54.000Z
+        id: 11
+        nice_name: My Custom Cert
+        domain_names:
+        - example.com
+        - www.example.com
+      nullable: true
+      properties:
+        created_on:
+          description: Date and time of creation
+          example: 2025-10-28T04:17:54.000Z
+          readOnly: true
+          type: string
+        domain_names:
+          description: Domain Names separated by a comma
+          example:
+          - example.com
+          - www.example.com
+          items:
+            pattern: "^[^&| @!#%^();:/\\\\}{=+?<>,~`'\"\\s\\p{Cc}]+$"
+          maxItems: 100
+          uniqueItems: true
+        expires_on:
+          description: Date and time of expiration
+          example: 2025-10-28T04:17:54.000Z
+          readOnly: true
+        id:
+          description: Unique identifier
+          example: 11
+          minimum: 1
+          readOnly: true
+          type: integer
+        meta:
+          $ref: "#/components/schemas/createCertificate_request_meta"
+        modified_on:
+          description: Date and time of last update
+          example: 2025-10-28T04:17:54.000Z
+          readOnly: true
+          type: string
+        nice_name:
+          description: Nice Name for the custom certificate
+          example: My Custom Cert
+        owner:
+          $ref: "#/components/schemas/getAuditLogs_200_response_inner_user"
+        owner_user_id:
+          description: User ID
+          example: 2
+          minimum: 1
+          type: integer
+        provider:
+          example: letsencrypt
+          pattern: ^(letsencrypt|other)$
+      required:
+      - created_on
+      - domain_names
+      - expires_on
+      - id
+      - meta
+      - modified_on
+      - nice_name
+      - owner_user_id
+      - provider
+    updateSetting_request_meta:
+      additionalProperties: {}
+      example:
+        html: <p>hello world</p>
+      properties:
+        html: {}
+        redirect: {}
+    createAccessList_request:
+      additionalProperties: {}
+      properties:
+        clients:
+          example:
+          - address: 192.168.0.0/24
+            directive: allow
+          items:
+            $ref: "#/components/schemas/createAccessList_request_clients_inner"
+        items:
+          example:
+          - password: pass
+            username: admin
+          items:
+            $ref: "#/components/schemas/createAccessList_request_items_inner"
+        name:
+          example: My Access List
+          minLength: 1
+          type: string
+        pass_auth:
+          example: false
+          type: boolean
+        satisfy_any:
+          example: true
+          type: boolean
+      required:
+      - name
+    health_200_response_version_major:
+      description: "Version number part, or \"x\" as a placeholder in development\
+        \ builds"
+      example: 2
+      oneOf:
+      - minimum: 0
+      - enum:
+        - x
+    setupDatabase_request:
+      additionalProperties: {}
+      properties:
+        driver:
+          enum:
+          - sqlite
+          - mysql
+          - postgres
+          example: mysql
+        host:
+          example: db
+          maxLength: 255
+          minLength: 1
+        name:
+          example: npm
+          maxLength: 64
+          minLength: 1
+        password:
+          example: npm
+          maxLength: 255
+        port:
+          example: 3306
+          maximum: 65535
+          minimum: 1
+        ssl:
+          description: Connect to MySQL / MariaDB or PostgreSQL over SSL
+          example: false
+        ssl_reject_unauthorized:
+          description: "With ssl, check the server certificate is signed by a trusted\
+            \ authority. Defaults to true"
+          example: true
+        ssl_verify_identity:
+          description: "With ssl, check the server certificate matches the host name.\
+            \ Defaults to true"
+          example: true
+        username:
+          example: npm
+          maxLength: 255
+          minLength: 1
+      required:
+      - driver
+    health_200_response_version:
+      additionalProperties: {}
+      description: The version object
+      example:
+        major: 2
+        minor: 0
+        revision: 0
+      properties:
+        extra:
+          description: "Pre-release suffix, empty for a normal release"
+          example: nightly
+        major:
+          $ref: "#/components/schemas/health_200_response_version_major"
+        minor:
+          $ref: "#/components/schemas/health_200_response_version_major"
+        revision:
+          $ref: "#/components/schemas/health_200_response_version_major"
+      required:
+      - major
+      - minor
+      - revision
+    uploadCertificate_200_response:
+      additionalProperties: {}
+      example:
+        certificate_key: |-
+          -----BEGIN CERTIFICATE-----
+          MIID...-----END CERTIFICATE-----
+        certificate: |-
+          -----BEGIN CERTIFICATE-----
+          MIID...-----END CERTIFICATE-----
+        intermediate_certificate: |-
+          -----BEGIN CERTIFICATE-----
+          MIID...-----END CERTIFICATE-----
+      properties:
+        certificate:
+          example: |-
+            -----BEGIN CERTIFICATE-----
+            MIID...-----END CERTIFICATE-----
+          minLength: 1
+        certificate_key:
+          example: |-
+            -----BEGIN CERTIFICATE-----
+            MIID...-----END CERTIFICATE-----
+          minLength: 1
+        intermediate_certificate:
+          example: |-
+            -----BEGIN CERTIFICATE-----
+            MIID...-----END CERTIFICATE-----
+          minLength: 1
+      required:
+      - certificate
+      - certificate_key
+    updateUserPermissions_request:
+      additionalProperties: {}
+      minProperties: 1
+      properties:
+        access_lists:
+          description: Access Lists Permissions
+          enum:
+          - hidden
+          - view
+          - manage
+          example: view
+        certificates:
+          description: Certificates Permissions
+          enum:
+          - hidden
+          - view
+          - manage
+          example: hidden
+        dead_hosts:
+          description: 404 Hosts Permissions
+          enum:
+          - hidden
+          - view
+          - manage
+          example: manage
+        meta:
+          $ref: "#/components/schemas/updateUserPermissions_request_meta"
+        proxy_hosts:
+          description: Proxy Hosts Permissions
+          enum:
+          - hidden
+          - view
+          - manage
+          example: hidden
+        redirection_hosts:
+          description: Redirection Permissions
+          enum:
+          - hidden
+          - view
+          - manage
+          example: view
+        streams:
+          description: Streams Permissions
+          enum:
+          - hidden
+          - view
+          - manage
+          example: manage
+        visibility:
+          description: Visibility Type
+          enum:
+          - all
+          - user
+          example: all
+    updateProxyHost_request:
+      additionalProperties: {}
+      minProperties: 1
+      properties:
+        access_list_id:
+          description: Access List ID
+          example: 3
+          minimum: 0
+          type: integer
+        advanced_config:
+          example: ""
+          type: string
+        allow_websocket_upgrade:
+          description: Allow Websocket Upgrade for all paths
+          example: true
+          type: boolean
+        block_exploits:
+          description: Should we block common exploits
+          example: false
+          type: boolean
+        caching_enabled:
+          description: Should we cache assets
+          example: true
+          type: boolean
+        certificate_id:
+          $ref: "#/components/schemas/create404Host_request_certificate_id"
+        domain_names:
+          description: Domain Names separated by a comma
+          example:
+          - example.com
+          - www.example.com
+          items:
+            pattern: "^[^&| @!#%^();:/\\\\}{=+?<>,~`'\"\\s\\p{Cc}]+$"
+            type: string
+          maxItems: 100
+          minItems: 1
+          uniqueItems: true
+        enabled:
+          description: Is Enabled
+          example: false
+          type: boolean
+        forward_host:
+          example: 127.0.0.1
+          maxLength: 255
+          minLength: 1
+          pattern: "^[^\\s\\p{Cc};{}\"'#\\\\$/]+(?:/[^\\s\\p{Cc};{}\"'#\\\\]*)?$"
+          type: string
+        forward_port:
+          example: 8080
+          maximum: 65535
+          minimum: 1
+          type: integer
+        forward_scheme:
+          enum:
+          - http
+          - https
+          example: http
+          type: string
+        hsts_enabled:
+          description: Is HSTS Enabled
+          example: true
+          type: boolean
+        hsts_subdomains:
+          description: Is HSTS applicable to all subdomains
+          example: true
+          type: boolean
+        http2_support:
+          description: HTTP2 Protocol Support
+          example: true
+          type: boolean
+        locations:
+          example:
+          - access_list_id: 0
+            forward_host: example.com
+            forward_port: 80
+            forward_scheme: http
+            path: /app
+          items:
+            $ref: "#/components/schemas/getProxyHosts_200_response_inner_locations_inner"
+          minItems: 0
+        meta:
+          example:
+            nginx_err: null
+            nginx_online: true
+          type: object
+        ssl_forced:
+          description: Is SSL Forced
+          example: true
+          type: boolean
+        trust_forwarded_proto:
+          description: Trust the forwarded headers
+          example: false
+          type: boolean
+    getDeadHosts_200_response_inner_certificate_id:
+      anyOf:
+      - example: 5
+        minimum: 0
+      - example: new
+        pattern: ^new$
+      description: Certificate ID
+      example: 5
+    requestToken_request:
+      additionalProperties: {}
+      properties:
+        identity:
+          example: me@example.com
+          minLength: 1
+        scope:
+          enum:
+          - user
+          example: user
+          minLength: 1
+        secret:
+          example: bigredhorsebanana
+          minLength: 1
+      required:
+      - identity
+      - secret
+    getUser_userID_parameter:
+      oneOf:
+      - pattern: ^me$
+        type: string
+      - minimum: 1
+        type: integer
+    getStreams_200_response_inner:
+      additionalProperties: {}
+      description: Stream object
+      example:
+        incoming_port: 9090
+        modified_on: 2025-10-28T04:17:54.000Z
+        owner:
+          modified_on: 2020-01-30T09:41:04.000Z
+          created_on: 2020-01-30T09:36:08.000Z
+          permissions:
+            access_lists: hidden
+            certificates: view
+            visibility: all
+            streams: manage
+            redirection_hosts: manage
+            dead_hosts: manage
+            proxy_hosts: manage
+          is_disabled: true
+          roles:
+          - admin
+          name: Jamie Curnow
+          nickname: James
+          avatar: //www.gravatar.com/avatar/6193176330f8d38747f038c170ddb193?default=mm
+          id: 1
+          email: jc@jc21.com
+        udp_forwarding: false
+        owner_user_id: 2
+        certificate: ""
+        tcp_forwarding: true
+        enabled: false
+        certificate_id: 5
+        created_on: 2025-10-28T04:17:54.000Z
+        forwarding_port: 80
+        meta: {}
+        forwarding_host: example.com
+        id: 11
+      properties:
+        certificate:
+          $ref: "#/components/schemas/getDeadHosts_200_response_inner_certificate"
+        certificate_id:
+          $ref: "#/components/schemas/create404Host_request_certificate_id"
+        created_on:
+          description: Date and time of creation
+          example: 2025-10-28T04:17:54.000Z
+          readOnly: true
+          type: string
+        enabled:
+          description: Is Enabled
+          example: false
+          type: boolean
+        forwarding_host:
+          $ref: "#/components/schemas/getStreams_200_response_inner_forwarding_host"
+        forwarding_port:
+          example: 80
+          maximum: 65535
+          minimum: 1
+        id:
+          description: Unique identifier
+          example: 11
+          minimum: 1
+          readOnly: true
+          type: integer
+        incoming_port:
+          example: 9090
+          maximum: 65535
+          minimum: 1
+        meta:
+          example: {}
+          type: object
+        modified_on:
+          description: Date and time of last update
+          example: 2025-10-28T04:17:54.000Z
+          readOnly: true
+          type: string
+        owner:
+          $ref: "#/components/schemas/getAuditLogs_200_response_inner_user"
+        owner_user_id:
+          description: User ID
+          example: 2
+          minimum: 1
+          type: integer
+        tcp_forwarding:
+          example: true
+          type: boolean
+        udp_forwarding:
+          example: false
+          type: boolean
+      required:
+      - created_on
+      - enabled
+      - forwarding_host
+      - forwarding_port
+      - id
+      - incoming_port
+      - meta
+      - modified_on
+      - owner_user_id
+      - tcp_forwarding
+      - udp_forwarding
+    getSettings_200_response_inner:
+      additionalProperties: {}
+      description: Setting object
+      example:
+        meta:
+          html: <h1>404</h1>
+          redirect: http://example.com
+        name: Default Site
+        description: What to show when Nginx is hit with an unknown Host
+        id: default-site
+        value: congratulations
+      properties:
+        description:
+          description: Meaningful description
+          example: What to show when Nginx is hit with an unknown Host
+          minLength: 1
+        id:
+          description: Setting ID
+          example: default-site
+          minLength: 1
+        meta:
+          description: Extra metadata
+          example:
+            html: <h1>404</h1>
+            redirect: http://example.com
+        name:
+          description: Setting Display Name
+          example: Default Site
+          minLength: 1
+        value:
+          $ref: "#/components/schemas/getSettings_200_response_inner_value"
+      required:
+      - description
+      - id
+      - meta
+      - name
+      - value
+    getAuditLog_200_response:
+      additionalProperties: {}
+      description: Audit Log object
+      example:
+        modified_on: 2025-10-28T04:17:54.000Z
+        created_on: 2025-10-28T04:17:54.000Z
+        object_type: certificate
+        user_id: 2
+        meta: {}
+        action: created
+        id: 11
+        object_id: 11
+        user:
+          modified_on: 2020-01-30T09:41:04.000Z
+          created_on: 2020-01-30T09:36:08.000Z
+          permissions:
+            access_lists: hidden
+            certificates: view
+            visibility: all
+            streams: manage
+            redirection_hosts: manage
+            dead_hosts: manage
+            proxy_hosts: manage
+          is_disabled: true
+          roles:
+          - admin
+          name: Jamie Curnow
+          nickname: James
+          avatar: //www.gravatar.com/avatar/6193176330f8d38747f038c170ddb193?default=mm
+          id: 1
+          email: jc@jc21.com
+      properties:
+        action:
+          example: created
+        created_on:
+          description: Date and time of creation
+          example: 2025-10-28T04:17:54.000Z
+          readOnly: true
+          type: string
+        id:
+          description: Unique identifier
+          example: 11
+          minimum: 1
+          readOnly: true
+          type: integer
+        meta:
+          example: {}
+          type: object
+        modified_on:
+          description: Date and time of last update
+          example: 2025-10-28T04:17:54.000Z
+          readOnly: true
+          type: string
+        object_id:
+          description: Unique identifier
+          example: 11
+          minimum: 1
+          readOnly: true
+          type: integer
+        object_type:
+          example: certificate
+        user:
+          $ref: "#/components/schemas/getAuditLogs_200_response_inner_user"
+        user_id:
+          description: User ID
+          example: 2
+          minimum: 1
+          type: integer
+      required:
+      - action
+      - created_on
+      - id
+      - meta
+      - modified_on
+      - object_id
+      - object_type
+      - user_id
+    getProxyHosts_200_response_inner:
+      description: Proxy Host object
+      example:
+        access_list_id: 3
+        hsts_enabled: true
+        certificate:
+          modified_on: 2025-10-28T04:17:54.000Z
+          owner:
+            modified_on: 2020-01-30T09:41:04.000Z
+            created_on: 2020-01-30T09:36:08.000Z
+            permissions:
+              access_lists: hidden
+              certificates: view
+              visibility: all
+              streams: manage
+              redirection_hosts: manage
+              dead_hosts: manage
+              proxy_hosts: manage
+            is_disabled: true
+            roles:
+            - admin
+            name: Jamie Curnow
+            nickname: James
+            avatar: //www.gravatar.com/avatar/6193176330f8d38747f038c170ddb193?default=mm
+            id: 1
+            email: jc@jc21.com
+          created_on: 2025-10-28T04:17:54.000Z
+          owner_user_id: 2
+          provider: letsencrypt
+          meta:
+            dns_challenge: false
+          expires_on: 2025-10-28T04:17:54.000Z
+          id: 11
+          nice_name: My Custom Cert
+          domain_names:
+          - example.com
+          - www.example.com
+        hsts_subdomains: true
+        enabled: false
+        certificate_id: 5
+        trust_forwarded_proto: false
+        forward_port: 8080
+        id: 11
+        modified_on: 2025-10-28T04:17:54.000Z
+        owner:
+          modified_on: 2020-01-30T09:41:04.000Z
+          created_on: 2020-01-30T09:36:08.000Z
+          permissions:
+            access_lists: hidden
+            certificates: view
+            visibility: all
+            streams: manage
+            redirection_hosts: manage
+            dead_hosts: manage
+            proxy_hosts: manage
+          is_disabled: true
+          roles:
+          - admin
+          name: Jamie Curnow
+          nickname: James
+          avatar: //www.gravatar.com/avatar/6193176330f8d38747f038c170ddb193?default=mm
+          id: 1
+          email: jc@jc21.com
+        http2_support: true
+        owner_user_id: 2
+        ssl_forced: true
+        access_list:
+          modified_on: 2025-10-28T04:17:54.000Z
+          pass_auth: false
+          created_on: 2025-10-28T04:17:54.000Z
+          owner_user_id: 2
+          meta: {}
+          name: My Access List
+          proxy_host_count: 3
+          id: 11
+          satisfy_any: true
+        allow_websocket_upgrade: true
+        domain_names:
+        - example.com
+        - www.example.com
+        forward_scheme: http
+        advanced_config: ""
+        created_on: 2025-10-28T04:17:54.000Z
+        meta:
+          nginx_err: null
+          nginx_online: true
+        locations:
+        - access_list_id: 0
+          forward_host: example.com
+          forward_port: 80
+          forward_scheme: http
+          path: /app
+        caching_enabled: true
+        forward_host: 127.0.0.1
+        block_exploits: false
+      properties:
+        access_list:
+          $ref: "#/components/schemas/getProxyHosts_200_response_inner_access_list"
+        access_list_id:
+          description: Access List ID
+          example: 3
+          minimum: 0
+          type: integer
+        advanced_config:
+          example: ""
+          type: string
+        allow_websocket_upgrade:
+          description: Allow Websocket Upgrade for all paths
+          example: true
+          type: boolean
+        block_exploits:
+          description: Should we block common exploits
+          example: false
+          type: boolean
+        caching_enabled:
+          description: Should we cache assets
+          example: true
+          type: boolean
+        certificate:
+          $ref: "#/components/schemas/getProxyHosts_200_response_inner_certificate"
+        certificate_id:
+          $ref: "#/components/schemas/create404Host_request_certificate_id"
+        created_on:
+          description: Date and time of creation
+          example: 2025-10-28T04:17:54.000Z
+          readOnly: true
+          type: string
+        domain_names:
+          description: Domain Names separated by a comma
+          example:
+          - example.com
+          - www.example.com
+          items:
+            pattern: "^[^&| @!#%^();:/\\\\}{=+?<>,~`'\"\\s\\p{Cc}]+$"
+            type: string
+          maxItems: 100
+          minItems: 1
+          type: array
+          uniqueItems: true
+        enabled:
+          description: Is Enabled
+          example: false
+          type: boolean
+        forward_host:
+          example: 127.0.0.1
+          maxLength: 255
+          minLength: 1
+          pattern: "^[^\\s\\p{Cc};{}\"'#\\\\$/]+(?:/[^\\s\\p{Cc};{}\"'#\\\\]*)?$"
+          type: string
+        forward_port:
+          example: 8080
+          maximum: 65535
+          minimum: 1
+          type: integer
+        forward_scheme:
+          enum:
+          - http
+          - https
+          example: http
+          type: string
+        hsts_enabled:
+          description: Is HSTS Enabled
+          example: true
+          type: boolean
+        hsts_subdomains:
+          description: Is HSTS applicable to all subdomains
+          example: true
+          type: boolean
+        http2_support:
+          description: HTTP2 Protocol Support
+          example: true
+          type: boolean
+        id:
+          description: Unique identifier
+          example: 11
+          minimum: 1
+          readOnly: true
+          type: integer
+        locations:
+          example:
+          - access_list_id: 0
+            forward_host: example.com
+            forward_port: 80
+            forward_scheme: http
+            path: /app
+          items:
+            $ref: "#/components/schemas/getProxyHosts_200_response_inner_locations_inner"
+          minItems: 0
+          type: array
+        meta:
+          example:
+            nginx_err: null
+            nginx_online: true
+          type: object
+        modified_on:
+          description: Date and time of last update
+          example: 2025-10-28T04:17:54.000Z
+          readOnly: true
+          type: string
+        owner:
+          $ref: "#/components/schemas/getAuditLogs_200_response_inner_user"
+        owner_user_id:
+          description: User ID
+          example: 2
+          minimum: 1
+          type: integer
+        ssl_forced:
+          description: Is SSL Forced
+          example: true
+          type: boolean
+        trust_forwarded_proto:
+          description: Trust the forwarded headers
+          example: false
+          type: boolean
+      required:
+      - access_list_id
+      - advanced_config
+      - allow_websocket_upgrade
+      - block_exploits
+      - caching_enabled
+      - certificate_id
+      - created_on
+      - domain_names
+      - enabled
+      - forward_host
+      - forward_port
+      - forward_scheme
+      - hsts_enabled
+      - hsts_subdomains
+      - http2_support
+      - id
+      - locations
+      - meta
+      - modified_on
+      - owner_user_id
+      - ssl_forced
+      - trust_forwarded_proto
+    getUser2faStatus_200_response:
+      additionalProperties: {}
+      example:
+        backup_codes_remaining: 5
+        enabled: true
+      properties:
+        backup_codes_remaining:
+          description: Number of remaining backup codes for this user
+          example: 5
+        enabled:
+          description: Is 2FA enabled for this user
+          example: true
+      required:
+      - backup_codes_remaining
+      - enabled
+    getLogSources_200_response_hosts_dead_inner:
+      properties:
+        id:
+          description: Unique identifier
+          example: 11
+          minimum: 1
+          readOnly: true
+          type: integer
+        label:
+          example: example.com
+      required:
+      - id
+      - label
+    testHttpReach_request:
+      additionalProperties: {}
+      properties:
+        domains:
+          description: Domain Names separated by a comma
+          example:
+          - example.com
+          - www.example.com
+          items:
+            pattern: "^[^&| @!#%^();:/\\\\}{=+?<>,~`'\"\\s\\p{Cc}]+$"
+          maxItems: 100
+          minItems: 1
+          uniqueItems: true
+      required:
+      - domains
+    updateSetting_request:
+      additionalProperties: {}
+      minProperties: 1
+      properties:
+        meta:
+          $ref: "#/components/schemas/updateSetting_request_meta"
+        value:
+          enum:
+          - congratulations
+          - "404"
+          - "444"
+          - redirect
+          - html
+          example: html
+          minLength: 1
+    getAuditLogs_200_response_inner:
+      additionalProperties: {}
+      description: Audit Log object
+      example:
+        modified_on: 2025-10-28T04:17:54.000Z
+        created_on: 2025-10-28T04:17:54.000Z
+        object_type: certificate
+        user_id: 2
+        meta: {}
+        action: created
+        id: 11
+        object_id: 11
+        user:
+          modified_on: 2020-01-30T09:41:04.000Z
+          created_on: 2020-01-30T09:36:08.000Z
+          permissions:
+            access_lists: hidden
+            certificates: view
+            visibility: all
+            streams: manage
+            redirection_hosts: manage
+            dead_hosts: manage
+            proxy_hosts: manage
+          is_disabled: true
+          roles:
+          - admin
+          name: Jamie Curnow
+          nickname: James
+          avatar: //www.gravatar.com/avatar/6193176330f8d38747f038c170ddb193?default=mm
+          id: 1
+          email: jc@jc21.com
+      properties:
+        action:
+          example: created
+        created_on:
+          description: Date and time of creation
+          example: 2025-10-28T04:17:54.000Z
+          readOnly: true
+        id:
+          description: Unique identifier
+          example: 11
+          minimum: 1
+          readOnly: true
+        meta:
+          example: {}
+        modified_on:
+          description: Date and time of last update
+          example: 2025-10-28T04:17:54.000Z
+          readOnly: true
+        object_id:
+          description: Unique identifier
+          example: 11
+          minimum: 1
+          readOnly: true
+          type: integer
+        object_type:
+          example: certificate
+        user:
+          $ref: "#/components/schemas/getAuditLogs_200_response_inner_user"
+        user_id:
+          description: User ID
+          example: 2
+          minimum: 1
+      required:
+      - action
+      - created_on
+      - id
+      - meta
+      - modified_on
+      - object_id
+      - object_type
+      - user_id
+    getDeadHosts_200_response_inner:
+      additionalProperties: {}
+      description: 404 Host object
+      example:
+        modified_on: 2025-10-28T04:17:54.000Z
+        owner:
+          modified_on: 2020-01-30T09:41:04.000Z
+          created_on: 2020-01-30T09:36:08.000Z
+          permissions:
+            access_lists: hidden
+            certificates: view
+            visibility: all
+            streams: manage
+            redirection_hosts: manage
+            dead_hosts: manage
+            proxy_hosts: manage
+          is_disabled: true
+          roles:
+          - admin
+          name: Jamie Curnow
+          nickname: James
+          avatar: //www.gravatar.com/avatar/6193176330f8d38747f038c170ddb193?default=mm
+          id: 1
+          email: jc@jc21.com
+        http2_support: true
+        owner_user_id: 2
+        ssl_forced: true
+        hsts_enabled: true
+        certificate: ""
+        hsts_subdomains: true
+        enabled: false
+        domain_names:
+        - example.com
+        - www.example.com
+        certificate_id: 5
+        advanced_config: ""
+        created_on: 2025-10-28T04:17:54.000Z
+        meta: {}
+        id: 11
+      properties:
+        advanced_config:
+          example: ""
+        certificate:
+          $ref: "#/components/schemas/getDeadHosts_200_response_inner_certificate"
+        certificate_id:
+          $ref: "#/components/schemas/getDeadHosts_200_response_inner_certificate_id"
+        created_on:
+          description: Date and time of creation
+          example: 2025-10-28T04:17:54.000Z
+          readOnly: true
+          type: string
+        domain_names:
+          description: Domain Names separated by a comma
+          example:
+          - example.com
+          - www.example.com
+          items:
+            pattern: "^[^&| @!#%^();:/\\\\}{=+?<>,~`'\"\\s\\p{Cc}]+$"
+            type: string
+          maxItems: 100
+          minItems: 1
+          uniqueItems: true
+        enabled:
+          description: Is Enabled
+          example: false
+        hsts_enabled:
+          description: Is HSTS Enabled
+          example: true
+        hsts_subdomains:
+          description: Is HSTS applicable to all subdomains
+          example: true
+        http2_support:
+          description: HTTP2 Protocol Support
+          example: true
+        id:
+          description: Unique identifier
+          example: 11
+          minimum: 1
+          readOnly: true
+          type: integer
+        meta:
+          example: {}
+          type: object
+        modified_on:
+          description: Date and time of last update
+          example: 2025-10-28T04:17:54.000Z
+          readOnly: true
+          type: string
+        owner:
+          $ref: "#/components/schemas/getAuditLogs_200_response_inner_user"
+        owner_user_id:
+          description: User ID
+          example: 2
+          minimum: 1
+          type: integer
+        ssl_forced:
+          description: Is SSL Forced
+          example: true
+      required:
+      - advanced_config
+      - certificate_id
+      - created_on
+      - domain_names
+      - enabled
+      - hsts_enabled
+      - hsts_subdomains
+      - http2_support
+      - id
+      - meta
+      - modified_on
+      - owner_user_id
+      - ssl_forced
+    getRedirectionHosts_200_response_inner:
+      additionalProperties: {}
+      description: Redirection Host object
+      example:
+        modified_on: 2025-10-28T04:17:54.000Z
+        owner:
+          modified_on: 2020-01-30T09:41:04.000Z
+          created_on: 2020-01-30T09:36:08.000Z
+          permissions:
+            access_lists: hidden
+            certificates: view
+            visibility: all
+            streams: manage
+            redirection_hosts: manage
+            dead_hosts: manage
+            proxy_hosts: manage
+          is_disabled: true
+          roles:
+          - admin
+          name: Jamie Curnow
+          nickname: James
+          avatar: //www.gravatar.com/avatar/6193176330f8d38747f038c170ddb193?default=mm
+          id: 1
+          email: jc@jc21.com
+        forward_domain_name: jc21.com
+        http2_support: true
+        owner_user_id: 2
+        ssl_forced: true
+        hsts_enabled: true
+        certificate: ""
+        hsts_subdomains: true
+        preserve_path: true
+        enabled: false
+        forward_http_code: 302
+        domain_names:
+        - example.com
+        - www.example.com
+        certificate_id: 5
+        forward_scheme: http
+        advanced_config: ""
+        created_on: 2025-10-28T04:17:54.000Z
+        meta:
+          nginx_err: null
+          nginx_online: true
+        id: 11
+        block_exploits: false
+      properties:
+        advanced_config:
+          example: ""
+          type: string
+        block_exploits:
+          description: Should we block common exploits
+          example: false
+          type: boolean
+        certificate:
+          $ref: "#/components/schemas/getDeadHosts_200_response_inner_certificate"
+        certificate_id:
+          $ref: "#/components/schemas/create404Host_request_certificate_id"
+        created_on:
+          description: Date and time of creation
+          example: 2025-10-28T04:17:54.000Z
+          readOnly: true
+          type: string
+        domain_names:
+          description: Domain Names separated by a comma
+          example:
+          - example.com
+          - www.example.com
+          items:
+            pattern: "^[^&| @!#%^();:/\\\\}{=+?<>,~`'\"\\s\\p{Cc}]+$"
+            type: string
+          maxItems: 100
+          minItems: 1
+          uniqueItems: true
+        enabled:
+          description: Is Enabled
+          example: false
+          type: boolean
+        forward_domain_name:
+          description: Domain Name
+          example: jc21.com
+          pattern: "^(?=[^\\s\\p{Cc};{}\"'#\\\\]+$)[^.*]+(?:\\.[^.*]+)*\\.?[^.]$"
+        forward_http_code:
+          description: Redirect HTTP Status Code
+          example: 302
+          maximum: 308
+          minimum: 300
+        forward_scheme:
+          enum:
+          - auto
+          - http
+          - https
+          example: http
+        hsts_enabled:
+          description: Is HSTS Enabled
+          example: true
+          type: boolean
+        hsts_subdomains:
+          description: Is HSTS applicable to all subdomains
+          example: true
+          type: boolean
+        http2_support:
+          description: HTTP2 Protocol Support
+          example: true
+          type: boolean
+        id:
+          description: Unique identifier
+          example: 11
+          minimum: 1
+          readOnly: true
+          type: integer
+        meta:
+          example:
+            nginx_err: null
+            nginx_online: true
+          type: object
+        modified_on:
+          description: Date and time of last update
+          example: 2025-10-28T04:17:54.000Z
+          readOnly: true
+          type: string
+        owner:
+          $ref: "#/components/schemas/getAuditLogs_200_response_inner_user"
+        owner_user_id:
+          description: User ID
+          example: 2
+          minimum: 1
+          type: integer
+        preserve_path:
+          description: Should the path be preserved
+          example: true
+        ssl_forced:
+          description: Is SSL Forced
+          example: true
+          type: boolean
+      required:
+      - advanced_config
+      - block_exploits
+      - certificate_id
+      - created_on
+      - domain_names
+      - enabled
+      - forward_domain_name
+      - forward_http_code
+      - forward_scheme
+      - hsts_enabled
+      - hsts_subdomains
+      - http2_support
+      - id
+      - meta
+      - modified_on
+      - owner_user_id
+      - preserve_path
+      - ssl_forced
+    refreshToken_200_response:
+      additionalProperties: {}
+      description: Token object
+      example:
+        expires: 2025-02-04T20:40:46.340Z
+        token: eyJhbGciOiJSUzUxMiIsInR5cCI6IkpXVCJ9.ey...xaHKYr3Kk6MvkUjcC4
+      properties:
+        expires:
+          description: Token Expiry ISO Time String
+          example: 2025-02-04T20:40:46.340Z
+        token:
+          description: JWT Token
+          example: eyJhbGciOiJSUzUxMiIsInR5cCI6IkpXVCJ9.ey...xaHKYr3Kk6MvkUjcC4
+      required:
+      - expires
+      - token
+    getDNSProviders_200_response_inner:
+      additionalProperties: {}
+      example:
+        credentials: credentials
+        name: name
+        id: id
+      properties:
+        credentials:
+          description: Instructions on how to format the credentials for this DNS
+            provider
+        id:
+          description: "Unique identifier for the DNS provider, matching the python\
+            \ package"
+        name:
+          description: Human-readable name of the DNS provider
+      required:
+      - credentials
+      - id
+      - name
+    loginWith2FA_request:
+      additionalProperties: {}
+      properties:
+        challenge_token:
+          example: eyJhbGciOiJSUzUxMiIsInR5cCI6IkpXVCJ9.ey...xaHKYr3Kk6MvkUjcC4
+          minLength: 1
+        code:
+          example: "012345"
+          maxLength: 8
+          minLength: 6
+      required:
+      - challenge_token
+      - code
+    getLogSources_200_response:
+      additionalProperties: {}
+      description: Available log sources for the log viewer
+      example:
+        system:
+          label: System
+        hosts:
+          dead: []
+          proxy:
+          - id: 1
+            label: example.com
+          redirection: []
+          stream:
+          - id: 1
+            label: Port 5432 → 10.0.0.5:5432
+        letsencrypt:
+          label: Let's Encrypt
+      properties:
+        hosts:
+          $ref: "#/components/schemas/getLogSources_200_response_hosts"
+        letsencrypt:
+          $ref: "#/components/schemas/getLogSources_200_response_letsencrypt"
+        system:
+          $ref: "#/components/schemas/getLogSources_200_response_system"
+      required:
+      - hosts
+      - letsencrypt
+      - system
+      $defs:
+        host-option-list:
+          items:
+            properties:
+              id:
+                description: Unique identifier
+                example: 11
+                minimum: 1
+                readOnly: true
+                type: integer
+              label:
+                example: example.com
+                type: string
+            required:
+            - id
+            - label
+            type: object
+          type: array
+    createUser_request:
+      additionalProperties: {}
+      properties:
+        auth:
+          description: Auth Credentials
+          example:
+            secret: bigredhorsebanana
+            type: password
+        email:
+          description: Email
+          example: jc@jc21.com
+          minLength: 3
+        is_disabled:
+          description: Is user Disabled
+          example: true
+        name:
+          description: Name
+          example: Jamie Curnow
+          minLength: 1
+        nickname:
+          description: Nickname
+          example: James
+        roles:
+          description: Roles applied
+          example:
+          - admin
+          items: {}
+      required:
+      - email
+      - name
+      - nickname
+    getLogSources_200_response_letsencrypt:
+      example:
+        label: Let's Encrypt
+      properties:
+        label:
+          example: Let's Encrypt
+    getAccessLists_200_response:
+      description: Access List object
+      example:
+        modified_on: 2025-10-28T04:17:54.000Z
+        pass_auth: false
+        created_on: 2025-10-28T04:17:54.000Z
+        owner_user_id: 2
+        meta: {}
+        name: My Access List
+        proxy_host_count: 3
+        id: 11
+        satisfy_any: true
+      properties:
+        created_on:
+          description: Date and time of creation
+          example: 2025-10-28T04:17:54.000Z
+          readOnly: true
+          type: string
+        id:
+          description: Unique identifier
+          example: 11
+          minimum: 1
+          readOnly: true
+          type: integer
+        meta:
+          example: {}
+          type: object
+        modified_on:
+          description: Date and time of last update
+          example: 2025-10-28T04:17:54.000Z
+          readOnly: true
+          type: string
+        name:
+          example: My Access List
+          minLength: 1
+          type: string
+        owner_user_id:
+          description: User ID
+          example: 2
+          minimum: 1
+          type: integer
+        pass_auth:
+          example: false
+          type: boolean
+        proxy_host_count:
+          example: 3
+          minimum: 0
+          type: integer
+        satisfy_any:
+          example: true
+          type: boolean
+      required:
+      - created_on
+      - id
+      - meta
+      - modified_on
+      - name
+      - owner_user_id
+      - pass_auth
+      - proxy_host_count
+      - satisfy_any
+    createAccessList_request_clients_inner:
+      additionalProperties: {}
+      example:
+        address: 192.168.0.0/24
+        directive: allow
+      properties:
+        address:
+          $ref: "#/components/schemas/createAccessList_request_clients_inner_address"
+        directive:
+          enum:
+          - allow
+          - deny
+          example: allow
+    updateUser_request:
+      additionalProperties: {}
+      minProperties: 1
+      properties:
+        email:
+          description: Email
+          example: jc@jc21.com
+          minLength: 3
+        is_disabled:
+          description: Is user Disabled
+          example: true
+        name:
+          description: Name
+          example: Jamie Curnow
+          minLength: 1
+        nickname:
+          description: Nickname
+          example: James
+        roles:
+          description: Roles applied
+          example:
+          - admin
+          items: {}
+    getLogSources_200_response_hosts:
+      additionalProperties: {}
+      example:
+        dead: []
+        proxy:
+        - id: 1
+          label: example.com
+        redirection: []
+        stream:
+        - id: 1
+          label: Port 5432 → 10.0.0.5:5432
+      properties:
+        dead:
+          items:
+            $ref: "#/components/schemas/getLogSources_200_response_hosts_dead_inner"
+        proxy:
+          items:
+            $ref: "#/components/schemas/getLogSources_200_response_hosts_proxy_inner"
+        redirection:
+          items:
+            $ref: "#/components/schemas/getLogSources_200_response_hosts_proxy_inner"
+        stream:
+          items:
+            $ref: "#/components/schemas/getLogSources_200_response_hosts_proxy_inner"
+      required:
+      - dead
+      - proxy
+      - redirection
+      - stream
+    createCertificate_201_response:
+      additionalProperties: {}
+      description: Certificate object
+      example:
+        modified_on: 2025-10-28T04:17:54.000Z
+        owner:
+          modified_on: 2020-01-30T09:41:04.000Z
+          created_on: 2020-01-30T09:36:08.000Z
+          permissions:
+            access_lists: hidden
+            certificates: view
+            visibility: all
+            streams: manage
+            redirection_hosts: manage
+            dead_hosts: manage
+            proxy_hosts: manage
+          is_disabled: true
+          roles:
+          - admin
+          name: Jamie Curnow
+          nickname: James
+          avatar: //www.gravatar.com/avatar/6193176330f8d38747f038c170ddb193?default=mm
+          id: 1
+          email: jc@jc21.com
+        created_on: 2025-10-28T04:17:54.000Z
+        owner_user_id: 2
+        provider: letsencrypt
+        meta:
+          dns_challenge: false
+        expires_on: 2025-10-28T04:17:54.000Z
+        id: 11
+        nice_name: My Custom Cert
+        domain_names:
+        - example.com
+        - www.example.com
+      properties:
+        created_on:
+          description: Date and time of creation
+          example: 2025-10-28T04:17:54.000Z
+          readOnly: true
+          type: string
+        domain_names:
+          description: Domain Names separated by a comma
+          example:
+          - example.com
+          - www.example.com
+          items:
+            pattern: "^[^&| @!#%^();:/\\\\}{=+?<>,~`'\"\\s\\p{Cc}]+$"
+          maxItems: 100
+          uniqueItems: true
+        expires_on:
+          description: Date and time of expiration
+          example: 2025-10-28T04:17:54.000Z
+          readOnly: true
+        id:
+          description: Unique identifier
+          example: 11
+          minimum: 1
+          readOnly: true
+          type: integer
+        meta:
+          $ref: "#/components/schemas/createCertificate_request_meta"
+        modified_on:
+          description: Date and time of last update
+          example: 2025-10-28T04:17:54.000Z
+          readOnly: true
+          type: string
+        nice_name:
+          description: Nice Name for the custom certificate
+          example: My Custom Cert
+        owner:
+          $ref: "#/components/schemas/getAuditLogs_200_response_inner_user"
+        owner_user_id:
+          description: User ID
+          example: 2
+          minimum: 1
+          type: integer
+        provider:
+          example: letsencrypt
+          pattern: ^(letsencrypt|other)$
+      required:
+      - created_on
+      - domain_names
+      - expires_on
+      - id
+      - meta
+      - modified_on
+      - nice_name
+      - owner_user_id
+      - provider
+    createProxyHost_request:
+      additionalProperties: {}
+      properties:
+        access_list_id:
+          description: Access List ID
+          example: 3
+          minimum: 0
+          type: integer
+        advanced_config:
+          example: ""
+          type: string
+        allow_websocket_upgrade:
+          description: Allow Websocket Upgrade for all paths
+          example: true
+          type: boolean
+        block_exploits:
+          description: Should we block common exploits
+          example: false
+          type: boolean
+        caching_enabled:
+          description: Should we cache assets
+          example: true
+          type: boolean
+        certificate_id:
+          $ref: "#/components/schemas/create404Host_request_certificate_id"
+        domain_names:
+          description: Domain Names separated by a comma
+          example:
+          - example.com
+          - www.example.com
+          items:
+            pattern: "^[^&| @!#%^();:/\\\\}{=+?<>,~`'\"\\s\\p{Cc}]+$"
+            type: string
+          maxItems: 100
+          minItems: 1
+          uniqueItems: true
+        enabled:
+          description: Is Enabled
+          example: false
+          type: boolean
+        forward_host:
+          example: 127.0.0.1
+          maxLength: 255
+          minLength: 1
+          pattern: "^[^\\s\\p{Cc};{}\"'#\\\\$/]+(?:/[^\\s\\p{Cc};{}\"'#\\\\]*)?$"
+          type: string
+        forward_port:
+          example: 8080
+          maximum: 65535
+          minimum: 1
+          type: integer
+        forward_scheme:
+          enum:
+          - http
+          - https
+          example: http
+          type: string
+        hsts_enabled:
+          description: Is HSTS Enabled
+          example: true
+          type: boolean
+        hsts_subdomains:
+          description: Is HSTS applicable to all subdomains
+          example: true
+          type: boolean
+        http2_support:
+          description: HTTP2 Protocol Support
+          example: true
+          type: boolean
+        locations:
+          example:
+          - access_list_id: 0
+            forward_host: example.com
+            forward_port: 80
+            forward_scheme: http
+            path: /app
+          items:
+            $ref: "#/components/schemas/getProxyHosts_200_response_inner_locations_inner"
+          minItems: 0
+        meta:
+          example:
+            nginx_err: null
+            nginx_online: true
+          type: object
+        ssl_forced:
+          description: Is SSL Forced
+          example: true
+          type: boolean
+        trust_forwarded_proto:
+          description: Trust the forwarded headers
+          example: false
+          type: boolean
+      required:
+      - domain_names
+      - forward_host
+      - forward_port
+      - forward_scheme
+    getDeadHosts_200_response_inner_certificate:
+      oneOf:
+      - example: null
+      - $ref: "#/components/schemas/createCertificate_201_response"
+      example: null
+    create404Host_request:
+      additionalProperties: {}
+      properties:
+        advanced_config:
+          example: ""
+          type: string
+        certificate_id:
+          $ref: "#/components/schemas/create404Host_request_certificate_id"
+        domain_names:
+          description: Domain Names separated by a comma
+          example:
+          - example.com
+          - www.example.com
+          items:
+            pattern: "^[^&| @!#%^();:/\\\\}{=+?<>,~`'\"\\s\\p{Cc}]+$"
+            type: string
+          maxItems: 100
+          minItems: 1
+          uniqueItems: true
+        hsts_enabled:
+          description: Is HSTS Enabled
+          example: true
+          type: boolean
+        hsts_subdomains:
+          description: Is HSTS applicable to all subdomains
+          example: true
+          type: boolean
+        http2_support:
+          description: HTTP2 Protocol Support
+          example: true
+          type: boolean
+        meta:
+          example: {}
+          type: object
+        ssl_forced:
+          description: Is SSL Forced
+          example: true
+          type: boolean
+      required:
+      - domain_names
+    createCertificate_400_response_error:
+      additionalProperties: {}
+      description: Error object
+      example:
+        code: 400
+        message: Bad Request
+      properties:
+        code:
+          example: 400
+        message:
+          example: Bad Request
+      required:
+      - code
+      - message
+    validateCertificates_200_response_certificate_dates:
+      additionalProperties: {}
+      example:
+        from: 1728448218
+        to: 1736224217
+      properties:
+        from: {}
+        to: {}
+      required:
+      - from
+      - to
+    createCertificate_request_meta:
+      additionalProperties: {}
+      example:
+        dns_challenge: false
+      properties:
+        certificate:
+          minLength: 1
+          type: string
+        certificate_key:
+          minLength: 1
+          type: string
+        dns_challenge: {}
+        dns_provider: {}
+        dns_provider_credentials: {}
+        key_type:
+          default: rsa
+          description: '`rsa` is the same as `rsa2048` and `ecdsa` is the same as
+            `ecdsa256`'
+          enum:
+          - rsa
+          - rsa2048
+          - rsa3072
+          - rsa4096
+          - ecdsa
+          - ecdsa256
+          - ecdsa384
+        letsencrypt_certificate: {}
+        propagation_seconds:
+          minimum: 0
+    updateRedirectionHost_request:
+      additionalProperties: {}
+      minProperties: 1
+      properties:
+        advanced_config:
+          example: ""
+          type: string
+        block_exploits:
+          description: Should we block common exploits
+          example: false
+          type: boolean
+        certificate_id:
+          $ref: "#/components/schemas/create404Host_request_certificate_id"
+        domain_names:
+          description: Domain Names separated by a comma
+          example:
+          - example.com
+          - www.example.com
+          items:
+            pattern: "^[^&| @!#%^();:/\\\\}{=+?<>,~`'\"\\s\\p{Cc}]+$"
+            type: string
+          maxItems: 100
+          minItems: 1
+          uniqueItems: true
+        forward_domain_name:
+          description: Domain Name
+          example: jc21.com
+          pattern: "^(?=[^\\s\\p{Cc};{}\"'#\\\\]+$)[^.*]+(?:\\.[^.*]+)*\\.?[^.]$"
+        forward_http_code:
+          description: Redirect HTTP Status Code
+          example: 302
+          maximum: 308
+          minimum: 300
+        forward_scheme:
+          enum:
+          - auto
+          - http
+          - https
+          example: http
+        hsts_enabled:
+          description: Is HSTS Enabled
+          example: true
+          type: boolean
+        hsts_subdomains:
+          description: Is HSTS applicable to all subdomains
+          example: true
+          type: boolean
+        http2_support:
+          description: HTTP2 Protocol Support
+          example: true
+          type: boolean
+        meta:
+          example:
+            nginx_err: null
+            nginx_online: true
+          type: object
+        preserve_path:
+          description: Should the path be preserved
+          example: true
+        ssl_forced:
+          description: Is SSL Forced
+          example: true
+          type: boolean
+    getStreams_200_response_inner_forwarding_host:
+      anyOf:
+      - description: Domain Name
+        example: example.com
+        pattern: "^(?=[^\\s\\p{Cc};{}\"'#\\\\$/]+$)[^.*]+(?:\\.[^.*]+)*\\.?[^.]$"
+      - pattern: "^[0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}$"
+      - format: ipv6
+      example: example.com
+    updateAccessList_request:
+      additionalProperties: {}
+      minProperties: 1
+      properties:
+        clients:
+          example:
+          - address: 192.168.0.0/24
+            directive: allow
+          items:
+            $ref: "#/components/schemas/createAccessList_request_clients_inner"
+        items:
+          example:
+          - password: pass
+            username: admin
+          items:
+            $ref: "#/components/schemas/createAccessList_request_items_inner"
+        name:
+          example: My Access List
+          minLength: 1
+          type: string
+        pass_auth:
+          example: false
+          type: boolean
+        satisfy_any:
+          example: true
+          type: boolean
+    createAccessList_request_clients_inner_address:
+      example: 192.168.0.11
+      oneOf:
+      - pattern: "^([0-9]{1,3}\\.){3}[0-9]{1,3}(/([0-9]|[1-2][0-9]|3[0-2]))?$"
+      - pattern: "^(?:(?:[0-9A-Fa-f]{1,4}:){7}(?:[0-9A-Fa-f]{1,4}|:)|(?:[0-9A-Fa-f]{1,4}:){6}(?::[0-9A-Fa-f]{1,4}|(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(?:\\\
+          .(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}|:)|(?:[0-9A-Fa-f]{1,4}:){5}(?:(?::[0-9A-Fa-f]{1,4}){1,2}|:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(?:\\\
+          .(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}|:)|(?:[0-9A-Fa-f]{1,4}:){4}(?:(?::[0-9A-Fa-f]{1,4}){1,3}|(?::[0-9A-Fa-f]{1,4})?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(?:\\\
+          .(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}|:)|(?:[0-9A-Fa-f]{1,4}:){3}(?:(?::[0-9A-Fa-f]{1,4}){1,4}|(?::[0-9A-Fa-f]{1,4}){0,2}:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(?:\\\
+          .(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}|:)|(?:[0-9A-Fa-f]{1,4}:){2}(?:(?::[0-9A-Fa-f]{1,4}){1,5}|(?::[0-9A-Fa-f]{1,4}){0,3}:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(?:\\\
+          .(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}|:)|(?:[0-9A-Fa-f]{1,4}:)(?:(?::[0-9A-Fa-f]{1,4}){1,6}|(?::[0-9A-Fa-f]{1,4}){0,4}:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(?:\\\
+          .(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}|:)|:(?:(?::[0-9A-Fa-f]{1,4}){1,7}|(?::[0-9A-Fa-f]{1,4}){0,5}:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(?:\\\
+          .(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}|:))(?:/(?:[0-9]|[1-9][0-9]|1[01][0-9]|12[0-8]))?$"
+      - pattern: ^all$
+    getCertificates_200_response_inner_meta:
+      additionalProperties: {}
+      example:
+        dns_challenge: false
+      properties:
+        certificate:
+          minLength: 1
+        certificate_key:
+          minLength: 1
+          type: string
+        dns_challenge: {}
+        dns_provider: {}
+        dns_provider_credentials: {}
+        key_type:
+          default: rsa
+          description: '`rsa` is the same as `rsa2048` and `ecdsa` is the same as
+            `ecdsa256`'
+          enum:
+          - rsa
+          - rsa2048
+          - rsa3072
+          - rsa4096
+          - ecdsa
+          - ecdsa256
+          - ecdsa384
+        letsencrypt_certificate: {}
+        propagation_seconds:
+          minimum: 0
+    reportsHosts_200_response:
+      example:
+        proxy: 20
+        stream: 0
+        dead: 3
+        redirection: 2
+      properties:
+        dead:
+          description: 404 Hosts Count
+          example: 3
+          type: integer
+        proxy:
+          description: Proxy Hosts Count
+          example: 20
+          type: integer
+        redirection:
+          description: Redirection Hosts Count
+          example: 2
+          type: integer
+        stream:
+          description: Streams Count
+          example: 0
+          type: integer
+    getLogSources_200_response_system:
+      example:
+        label: System
+      properties:
+        label:
+          example: System
+    create404Host_201_response:
+      additionalProperties: {}
+      description: 404 Host object
+      example:
+        modified_on: 2025-10-28T04:17:54.000Z
+        owner:
+          modified_on: 2020-01-30T09:41:04.000Z
+          created_on: 2020-01-30T09:36:08.000Z
+          permissions:
+            access_lists: hidden
+            certificates: view
+            visibility: all
+            streams: manage
+            redirection_hosts: manage
+            dead_hosts: manage
+            proxy_hosts: manage
+          is_disabled: true
+          roles:
+          - admin
+          name: Jamie Curnow
+          nickname: James
+          avatar: //www.gravatar.com/avatar/6193176330f8d38747f038c170ddb193?default=mm
+          id: 1
+          email: jc@jc21.com
+        http2_support: true
+        owner_user_id: 2
+        ssl_forced: true
+        hsts_enabled: true
+        certificate: ""
+        hsts_subdomains: true
+        enabled: false
+        domain_names:
+        - example.com
+        - www.example.com
+        certificate_id: 5
+        advanced_config: ""
+        created_on: 2025-10-28T04:17:54.000Z
+        meta: {}
+        id: 11
+      properties:
+        advanced_config:
+          example: ""
+          type: string
+        certificate:
+          $ref: "#/components/schemas/getDeadHosts_200_response_inner_certificate"
+        certificate_id:
+          $ref: "#/components/schemas/create404Host_request_certificate_id"
+        created_on:
+          description: Date and time of creation
+          example: 2025-10-28T04:17:54.000Z
+          readOnly: true
+          type: string
+        domain_names:
+          description: Domain Names separated by a comma
+          example:
+          - example.com
+          - www.example.com
+          items:
+            pattern: "^[^&| @!#%^();:/\\\\}{=+?<>,~`'\"\\s\\p{Cc}]+$"
+            type: string
+          maxItems: 100
+          minItems: 1
+          uniqueItems: true
+        enabled:
+          description: Is Enabled
+          example: false
+          type: boolean
+        hsts_enabled:
+          description: Is HSTS Enabled
+          example: true
+          type: boolean
+        hsts_subdomains:
+          description: Is HSTS applicable to all subdomains
+          example: true
+          type: boolean
+        http2_support:
+          description: HTTP2 Protocol Support
+          example: true
+          type: boolean
+        id:
+          description: Unique identifier
+          example: 11
+          minimum: 1
+          readOnly: true
+          type: integer
+        meta:
+          example: {}
+          type: object
+        modified_on:
+          description: Date and time of last update
+          example: 2025-10-28T04:17:54.000Z
+          readOnly: true
+          type: string
+        owner:
+          $ref: "#/components/schemas/getAuditLogs_200_response_inner_user"
+        owner_user_id:
+          description: User ID
+          example: 2
+          minimum: 1
+          type: integer
+        ssl_forced:
+          description: Is SSL Forced
+          example: true
+          type: boolean
+      required:
+      - advanced_config
+      - certificate_id
+      - created_on
+      - domain_names
+      - enabled
+      - hsts_enabled
+      - hsts_subdomains
+      - http2_support
+      - id
+      - meta
+      - modified_on
+      - owner_user_id
+      - ssl_forced
+    checkVersion_200_response:
+      additionalProperties: {}
+      description: Check Version object
+      example:
+        current: v2.10.1
+        update_available: true
+        latest: v2.13.4
+      properties:
+        current:
+          description: Current version string
+          example: v2.10.1
+        latest:
+          description: Latest version string
+          example: v2.13.4
+        update_available:
+          description: Whether there's an update available
+          example: true
+      required:
+      - current
+      - latest
+      - update_available
+    createRedirectionHost_request:
+      additionalProperties: {}
+      properties:
+        advanced_config:
+          example: ""
+          type: string
+        block_exploits:
+          description: Should we block common exploits
+          example: false
+          type: boolean
+        certificate_id:
+          $ref: "#/components/schemas/create404Host_request_certificate_id"
+        domain_names:
+          description: Domain Names separated by a comma
+          example:
+          - example.com
+          - www.example.com
+          items:
+            pattern: "^[^&| @!#%^();:/\\\\}{=+?<>,~`'\"\\s\\p{Cc}]+$"
+            type: string
+          maxItems: 100
+          minItems: 1
+          uniqueItems: true
+        forward_domain_name:
+          description: Domain Name
+          example: jc21.com
+          pattern: "^(?=[^\\s\\p{Cc};{}\"'#\\\\]+$)[^.*]+(?:\\.[^.*]+)*\\.?[^.]$"
+        forward_http_code:
+          description: Redirect HTTP Status Code
+          example: 302
+          maximum: 308
+          minimum: 300
+        forward_scheme:
+          enum:
+          - auto
+          - http
+          - https
+          example: http
+        hsts_enabled:
+          description: Is HSTS Enabled
+          example: true
+          type: boolean
+        hsts_subdomains:
+          description: Is HSTS applicable to all subdomains
+          example: true
+          type: boolean
+        http2_support:
+          description: HTTP2 Protocol Support
+          example: true
+          type: boolean
+        meta:
+          example:
+            nginx_err: null
+            nginx_online: true
+          type: object
+        preserve_path:
+          description: Should the path be preserved
+          example: true
+        ssl_forced:
+          description: Is SSL Forced
+          example: true
+          type: boolean
+      required:
+      - domain_names
+      - forward_domain_name
+      - forward_http_code
+      - forward_scheme
+    createCertificate_400_response:
+      description: Error
+      example:
+        error:
+          code: 400
+          message: Bad Request
+      properties:
+        error:
+          $ref: "#/components/schemas/createCertificate_400_response_error"
+    requestToken_200_response_oneOf:
+      additionalProperties: {}
+      description: Token object
+      properties:
+        challenge_token:
+          description: Challenge Token used in subsequent 2FA verification
+          example: eyJhbGciOiJSUzUxMiIsInR5cCI6IkpXVCJ9.ey...xaHKYr3Kk6MvkUjcC4
+        requires_2fa:
+          description: Whether this token request requires two-factor authentication
+          example: true
+      required:
+      - challenge_token
+      - requires_2fa
+    requestToken_200_response:
+      oneOf:
+      - $ref: "#/components/schemas/refreshToken_200_response"
+      - $ref: "#/components/schemas/requestToken_200_response_oneOf"
+    regenUser2faCodes_200_response:
+      additionalProperties: {}
+      example:
+        backup_codes:
+        - 6CD7CB06
+        - 495302F3
+        - D8037852
+        - A6FFC956
+        - BC1A1851
+        - A05E644F
+        - A406D2E8
+        - 0AE3C522
+      properties:
+        backup_codes:
+          description: Backup codes
+          example:
+          - 6CD7CB06
+          - 495302F3
+          - D8037852
+          - A6FFC956
+          - BC1A1851
+          - A05E644F
+          - A406D2E8
+          - 0AE3C522
+          items:
+            example: 6CD7CB06
+      required:
+      - backup_codes
+    updateUserPermissions_request_meta:
+      description: Permission metadata
+      example:
+        proxy_host_ids:
+        - 1
+      properties:
+        proxy_host_ids:
+          description: Allowed Proxy Host IDs
+          example:
+          - 1
+          items:
+            description: Proxy Host ID
+            example: 1
+    getCertificates_200_response_inner:
+      additionalProperties: {}
+      description: Certificate object
+      example:
+        modified_on: 2025-10-28T04:17:54.000Z
+        owner:
+          modified_on: 2020-01-30T09:41:04.000Z
+          created_on: 2020-01-30T09:36:08.000Z
+          permissions:
+            access_lists: hidden
+            certificates: view
+            visibility: all
+            streams: manage
+            redirection_hosts: manage
+            dead_hosts: manage
+            proxy_hosts: manage
+          is_disabled: true
+          roles:
+          - admin
+          name: Jamie Curnow
+          nickname: James
+          avatar: //www.gravatar.com/avatar/6193176330f8d38747f038c170ddb193?default=mm
+          id: 1
+          email: jc@jc21.com
+        created_on: 2025-10-28T04:17:54.000Z
+        owner_user_id: 2
+        provider: letsencrypt
+        meta:
+          dns_challenge: false
+        expires_on: 2025-10-28T04:17:54.000Z
+        id: 11
+        nice_name: My Custom Cert
+        domain_names:
+        - example.com
+        - www.example.com
+      properties:
+        created_on:
+          description: Date and time of creation
+          example: 2025-10-28T04:17:54.000Z
+          readOnly: true
+          type: string
+        domain_names:
+          description: Domain Names separated by a comma
+          example:
+          - example.com
+          - www.example.com
+          items:
+            pattern: "^[^&| @!#%^();:/\\\\}{=+?<>,~`'\"\\s\\p{Cc}]+$"
+          maxItems: 100
+          uniqueItems: true
+        expires_on:
+          description: Date and time of expiration
+          example: 2025-10-28T04:17:54.000Z
+          readOnly: true
+        id:
+          description: Unique identifier
+          example: 11
+          minimum: 1
+          readOnly: true
+          type: integer
+        meta:
+          $ref: "#/components/schemas/getCertificates_200_response_inner_meta"
+        modified_on:
+          description: Date and time of last update
+          example: 2025-10-28T04:17:54.000Z
+          readOnly: true
+          type: string
+        nice_name:
+          description: Nice Name for the custom certificate
+          example: My Custom Cert
+        owner:
+          $ref: "#/components/schemas/getAuditLogs_200_response_inner_user"
+        owner_user_id:
+          description: User ID
+          example: 2
+          minimum: 1
+          type: integer
+        provider:
+          example: letsencrypt
+          pattern: ^(letsencrypt|other)$
+      required:
+      - created_on
+      - domain_names
+      - expires_on
+      - id
+      - meta
+      - modified_on
+      - nice_name
+      - owner_user_id
+      - provider
+    health_200_response:
+      additionalProperties: {}
+      description: Health object
+      example:
+        db_setup: true
+        setup: true
+        version:
+          major: 2
+          minor: 0
+          revision: 0
+        status: OK
+      properties:
+        db_setup:
+          description: Whether a database has been configured
+          example: true
+        setup:
+          description: Whether the initial setup has been completed
+          example: true
+        status:
+          description: Healthy
+          example: OK
+        version:
+          $ref: "#/components/schemas/health_200_response_version"
+      required:
+      - status
+      - version
+      $defs:
+        version-part:
+          description: "Version number part, or \"x\" as a placeholder in development\
+            \ builds"
+          example: 2
+          oneOf:
+          - minimum: 0
+            type: integer
+          - enum:
+            - x
+            type: string
+    create404Host_request_certificate_id:
+      anyOf:
+      - example: 5
+        minimum: 0
+        type: integer
+      - example: new
+        pattern: ^new$
+        type: string
+      description: Certificate ID
+      example: 5
+    getProxyHosts_200_response_inner_access_list:
+      description: Access List object
+      example:
+        modified_on: 2025-10-28T04:17:54.000Z
+        pass_auth: false
+        created_on: 2025-10-28T04:17:54.000Z
+        owner_user_id: 2
+        meta: {}
+        name: My Access List
+        proxy_host_count: 3
+        id: 11
+        satisfy_any: true
+      nullable: true
+      properties:
+        created_on:
+          description: Date and time of creation
+          example: 2025-10-28T04:17:54.000Z
+          readOnly: true
+          type: string
+        id:
+          description: Unique identifier
+          example: 11
+          minimum: 1
+          readOnly: true
+          type: integer
+        meta:
+          example: {}
+          type: object
+        modified_on:
+          description: Date and time of last update
+          example: 2025-10-28T04:17:54.000Z
+          readOnly: true
+          type: string
+        name:
+          example: My Access List
+          minLength: 1
+          type: string
+        owner_user_id:
+          description: User ID
+          example: 2
+          minimum: 1
+          type: integer
+        pass_auth:
+          example: false
+          type: boolean
+        proxy_host_count:
+          example: 3
+          minimum: 0
+          type: integer
+        satisfy_any:
+          example: true
+          type: boolean
+      required:
+      - created_on
+      - id
+      - meta
+      - modified_on
+      - name
+      - owner_user_id
+      - pass_auth
+      - proxy_host_count
+      - satisfy_any
+    createAccessList_request_items_inner:
+      additionalProperties: {}
+      example:
+        password: pass
+        username: admin
+      properties:
+        password: {}
+        username:
+          minLength: 1
+          pattern: "^[^:\\p{Cc}]+$"
+    setupUser2fa_200_response:
+      additionalProperties: {}
+      example:
+        otpauth_url: otpauth://totp/Nginx%20Proxy%20Manager:jc%40jc21.com?secret=JZYCEBIEEJYUGPQM&period=30&digits=6&algorithm=SHA1&issuer=Nginx%20Proxy%20Manager
+        secret: JZYCEBIEEJYUGPQM
+      properties:
+        otpauth_url:
+          description: OTP Auth URL for QR Code generation
+          example: otpauth://totp/Nginx%20Proxy%20Manager:jc%40jc21.com?secret=JZYCEBIEEJYUGPQM&period=30&digits=6&algorithm=SHA1&issuer=Nginx%20Proxy%20Manager
+        secret:
+          description: TOTP Secret
+          example: JZYCEBIEEJYUGPQM
+      required:
+      - otpauth_url
+      - secret
+    getProxyHosts_200_response_inner_locations_inner:
+      additionalProperties: {}
+      properties:
+        access_list_id:
+          description: Access List ID
+          example: 3
+          minimum: 0
+          type: integer
+        advanced_config: {}
+        forward_host:
+          example: 127.0.0.1
+          maxLength: 255
+          minLength: 1
+          pattern: "^[^\\s\\p{Cc};{}\"'#\\\\$/]+(?:/[^\\s\\p{Cc};{}\"'#\\\\]*)?$"
+          type: string
+        forward_path:
+          pattern: "^[^\\s\\p{Cc};{}\"'#\\\\]*$"
+        forward_port:
+          example: 8080
+          maximum: 65535
+          minimum: 1
+          type: integer
+        forward_scheme:
+          enum:
+          - http
+          - https
+          example: http
+          type: string
+        id: {}
+        path:
+          minLength: 1
+          pattern: "^(?!(?:=|~\\*?|\\^~)$)(?:(?:=|~\\*?|\\^~) +)?(?:\"(?:[^\"\\\\\\\
+            p{Cc}]|\\\\[^\\p{Cc}])+\"|(?:[^\\s\\p{Cc};{}\"'#\\\\]|\\\\[^\\s\\p{Cc}])+)$"
+      required:
+      - forward_host
+      - forward_port
+      - forward_scheme
+      - path
+  securitySchemes:
+    bearerAuth:
+      bearerFormat: JWT
+      description: JWT Bearer Token authentication
+      scheme: bearer
+      type: http

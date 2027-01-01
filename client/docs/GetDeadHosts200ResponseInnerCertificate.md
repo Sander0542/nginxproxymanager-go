@@ -1,0 +1,245 @@
+# GetDeadHosts200ResponseInnerCertificate
+
+## Properties
+
+Name | Type | Description | Notes
+------------ | ------------- | ------------- | -------------
+**CreatedOn** | **string** | Date and time of creation | [readonly] 
+**DomainNames** | **[]string** | Domain Names separated by a comma | 
+**ExpiresOn** | **string** | Date and time of expiration | [readonly] 
+**Id** | **int64** | Unique identifier | [readonly] 
+**Meta** | [**CreateCertificateRequestMeta**](CreateCertificateRequestMeta.md) |  | 
+**ModifiedOn** | **string** | Date and time of last update | [readonly] 
+**NiceName** | **string** | Nice Name for the custom certificate | 
+**Owner** | Pointer to [**GetAuditLogs200ResponseInnerUser**](GetAuditLogs200ResponseInnerUser.md) |  | [optional] 
+**OwnerUserId** | **int64** | User ID | 
+**Provider** | **string** |  | 
+
+## Methods
+
+### NewGetDeadHosts200ResponseInnerCertificate
+
+`func NewGetDeadHosts200ResponseInnerCertificate(createdOn string, domainNames []string, expiresOn string, id int64, meta CreateCertificateRequestMeta, modifiedOn string, niceName string, ownerUserId int64, provider string, ) *GetDeadHosts200ResponseInnerCertificate`
+
+NewGetDeadHosts200ResponseInnerCertificate instantiates a new GetDeadHosts200ResponseInnerCertificate object
+This constructor will assign default values to properties that have it defined,
+and makes sure properties required by API are set, but the set of arguments
+will change when the set of required properties is changed
+
+### NewGetDeadHosts200ResponseInnerCertificateWithDefaults
+
+`func NewGetDeadHosts200ResponseInnerCertificateWithDefaults() *GetDeadHosts200ResponseInnerCertificate`
+
+NewGetDeadHosts200ResponseInnerCertificateWithDefaults instantiates a new GetDeadHosts200ResponseInnerCertificate object
+This constructor will only assign default values to properties that have it defined,
+but it doesn't guarantee that properties required by API are set
+
+### GetCreatedOn
+
+`func (o *GetDeadHosts200ResponseInnerCertificate) GetCreatedOn() string`
+
+GetCreatedOn returns the CreatedOn field if non-nil, zero value otherwise.
+
+### GetCreatedOnOk
+
+`func (o *GetDeadHosts200ResponseInnerCertificate) GetCreatedOnOk() (*string, bool)`
+
+GetCreatedOnOk returns a tuple with the CreatedOn field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetCreatedOn
+
+`func (o *GetDeadHosts200ResponseInnerCertificate) SetCreatedOn(v string)`
+
+SetCreatedOn sets CreatedOn field to given value.
+
+
+### GetDomainNames
+
+`func (o *GetDeadHosts200ResponseInnerCertificate) GetDomainNames() []string`
+
+GetDomainNames returns the DomainNames field if non-nil, zero value otherwise.
+
+### GetDomainNamesOk
+
+`func (o *GetDeadHosts200ResponseInnerCertificate) GetDomainNamesOk() (*[]string, bool)`
+
+GetDomainNamesOk returns a tuple with the DomainNames field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetDomainNames
+
+`func (o *GetDeadHosts200ResponseInnerCertificate) SetDomainNames(v []string)`
+
+SetDomainNames sets DomainNames field to given value.
+
+
+### GetExpiresOn
+
+`func (o *GetDeadHosts200ResponseInnerCertificate) GetExpiresOn() string`
+
+GetExpiresOn returns the ExpiresOn field if non-nil, zero value otherwise.
+
+### GetExpiresOnOk
+
+`func (o *GetDeadHosts200ResponseInnerCertificate) GetExpiresOnOk() (*string, bool)`
+
+GetExpiresOnOk returns a tuple with the ExpiresOn field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetExpiresOn
+
+`func (o *GetDeadHosts200ResponseInnerCertificate) SetExpiresOn(v string)`
+
+SetExpiresOn sets ExpiresOn field to given value.
+
+
+### GetId
+
+`func (o *GetDeadHosts200ResponseInnerCertificate) GetId() int64`
+
+GetId returns the Id field if non-nil, zero value otherwise.
+
+### GetIdOk
+
+`func (o *GetDeadHosts200ResponseInnerCertificate) GetIdOk() (*int64, bool)`
+
+GetIdOk returns a tuple with the Id field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetId
+
+`func (o *GetDeadHosts200ResponseInnerCertificate) SetId(v int64)`
+
+SetId sets Id field to given value.
+
+
+### GetMeta
+
+`func (o *GetDeadHosts200ResponseInnerCertificate) GetMeta() CreateCertificateRequestMeta`
+
+GetMeta returns the Meta field if non-nil, zero value otherwise.
+
+### GetMetaOk
+
+`func (o *GetDeadHosts200ResponseInnerCertificate) GetMetaOk() (*CreateCertificateRequestMeta, bool)`
+
+GetMetaOk returns a tuple with the Meta field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetMeta
+
+`func (o *GetDeadHosts200ResponseInnerCertificate) SetMeta(v CreateCertificateRequestMeta)`
+
+SetMeta sets Meta field to given value.
+
+
+### GetModifiedOn
+
+`func (o *GetDeadHosts200ResponseInnerCertificate) GetModifiedOn() string`
+
+GetModifiedOn returns the ModifiedOn field if non-nil, zero value otherwise.
+
+### GetModifiedOnOk
+
+`func (o *GetDeadHosts200ResponseInnerCertificate) GetModifiedOnOk() (*string, bool)`
+
+GetModifiedOnOk returns a tuple with the ModifiedOn field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetModifiedOn
+
+`func (o *GetDeadHosts200ResponseInnerCertificate) SetModifiedOn(v string)`
+
+SetModifiedOn sets ModifiedOn field to given value.
+
+
+### GetNiceName
+
+`func (o *GetDeadHosts200ResponseInnerCertificate) GetNiceName() string`
+
+GetNiceName returns the NiceName field if non-nil, zero value otherwise.
+
+### GetNiceNameOk
+
+`func (o *GetDeadHosts200ResponseInnerCertificate) GetNiceNameOk() (*string, bool)`
+
+GetNiceNameOk returns a tuple with the NiceName field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetNiceName
+
+`func (o *GetDeadHosts200ResponseInnerCertificate) SetNiceName(v string)`
+
+SetNiceName sets NiceName field to given value.
+
+
+### GetOwner
+
+`func (o *GetDeadHosts200ResponseInnerCertificate) GetOwner() GetAuditLogs200ResponseInnerUser`
+
+GetOwner returns the Owner field if non-nil, zero value otherwise.
+
+### GetOwnerOk
+
+`func (o *GetDeadHosts200ResponseInnerCertificate) GetOwnerOk() (*GetAuditLogs200ResponseInnerUser, bool)`
+
+GetOwnerOk returns a tuple with the Owner field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetOwner
+
+`func (o *GetDeadHosts200ResponseInnerCertificate) SetOwner(v GetAuditLogs200ResponseInnerUser)`
+
+SetOwner sets Owner field to given value.
+
+### HasOwner
+
+`func (o *GetDeadHosts200ResponseInnerCertificate) HasOwner() bool`
+
+HasOwner returns a boolean if a field has been set.
+
+### GetOwnerUserId
+
+`func (o *GetDeadHosts200ResponseInnerCertificate) GetOwnerUserId() int64`
+
+GetOwnerUserId returns the OwnerUserId field if non-nil, zero value otherwise.
+
+### GetOwnerUserIdOk
+
+`func (o *GetDeadHosts200ResponseInnerCertificate) GetOwnerUserIdOk() (*int64, bool)`
+
+GetOwnerUserIdOk returns a tuple with the OwnerUserId field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetOwnerUserId
+
+`func (o *GetDeadHosts200ResponseInnerCertificate) SetOwnerUserId(v int64)`
+
+SetOwnerUserId sets OwnerUserId field to given value.
+
+
+### GetProvider
+
+`func (o *GetDeadHosts200ResponseInnerCertificate) GetProvider() string`
+
+GetProvider returns the Provider field if non-nil, zero value otherwise.
+
+### GetProviderOk
+
+`func (o *GetDeadHosts200ResponseInnerCertificate) GetProviderOk() (*string, bool)`
+
+GetProviderOk returns a tuple with the Provider field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetProvider
+
+`func (o *GetDeadHosts200ResponseInnerCertificate) SetProvider(v string)`
+
+SetProvider sets Provider field to given value.
+
+
+
+[[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
+
+
