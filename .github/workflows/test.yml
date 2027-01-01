@@ -22,6 +22,8 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 'latest'
+      - name: Install Dependencies
+        run: npm ci
       - name: Generate
         run: npm run client:generate
       - name: Git Diff
