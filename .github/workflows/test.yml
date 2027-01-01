@@ -12,6 +12,30 @@ permissions:
   contents: read
 
 jobs:
+  schema:
+    name: Schema
+    runs-on: ubuntu-latest
+    services:
+      nginxproxymanager:
+        image: docker.io/jc21/nginx-proxy-manager:3-nightly
+        ports:
+          - 8081:81
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 'latest'
+      - name: Install Dependencies
+        run: npm ci
+      - name: Fetch Schema
+        run: npm run openapi:fetch
+      - name: Git Diff
+        run: |
+          git diff --compact-summary --exit-code || \
+            (echo; echo "Unexpected difference in directories after fetching schema. Run 'npm run openapi:fetch' command and commit."; exit 1)
+
   generate:
     name: Generate
     runs-on: ubuntu-latest
