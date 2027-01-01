@@ -5,6 +5,18 @@
   ],
   "customManagers": [
     {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/.*\\.yml$/"
+      ],
+      "matchStrings": [
+        "node-version:\\s*['\"]?(?<currentValue>\\d+)['\"]?"
+      ],
+      "datasourceTemplate": "node-version",
+      "depNameTemplate": "node",
+      "versioningTemplate": "node"
+    },
+    {
       "customType": "jsonata",
       "fileFormat": "json",
       "managerFilePatterns": [
