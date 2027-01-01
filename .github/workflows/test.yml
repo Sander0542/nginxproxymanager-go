@@ -2,11 +2,11 @@ name: Tests
 
 on:
   pull_request:
-    paths-ignore:
-      - 'README.md'
+    branches:
+      - main
   push:
-    paths-ignore:
-      - 'README.md'
+    branches:
+      - main
 
 permissions:
   contents: read
