@@ -1,0 +1,33 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "local>Sander0542/renovate-config"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/.*\\.yml$/"
+      ],
+      "matchStrings": [
+        "node-version:\\s*['\"]?(?<currentValue>\\d+)['\"]?"
+      ],
+      "datasourceTemplate": "node-version",
+      "depNameTemplate": "node",
+      "versioningTemplate": "node"
+    },
+    {
+      "customType": "jsonata",
+      "fileFormat": "json",
+      "managerFilePatterns": [
+        "/(^|/)openapitools\\.json$/"
+      ],
+      "matchStrings": [
+        "\"generator-cli\".{\"currentValue\": version}"
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "OpenAPITools/openapi-generator",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    }
+  ]
+}

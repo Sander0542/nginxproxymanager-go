@@ -1,0 +1,18 @@
+{
+  "name": "nginxproxymanager-go",
+  "scripts": {
+    "client:generate": "openapi-generator-cli generate -i docs/openapi.yaml -g go -o client -c config.yaml",
+    "openapi:fetch": "node scripts/fetch-openapi.js",
+    "release": "semantic-release"
+  },
+  "dependencies": {
+    "@openapitools/openapi-generator-cli": "2.45.0",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@semantic-release/commit-analyzer": "^13.0.1",
+    "@semantic-release/github": "^12.0.11",
+    "@semantic-release/release-notes-generator": "^14.1.1",
+    "semantic-release": "^25.0.9"
+  }
+}

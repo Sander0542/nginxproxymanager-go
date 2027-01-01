@@ -1,14 +1,18 @@
 services:
   app:
-    image: 'docker.io/jc21/nginx-proxy-manager:latest'
+    image: "docker.io/jc21/nginx-proxy-manager:3-nightly"
     restart: unless-stopped
     environment:
       INITIAL_ADMIN_EMAIL: admin@example.com
       INITIAL_ADMIN_PASSWORD: changeme
     ports:
-      - '80:80'
-      - '81:81'
-      - '443:443'
+      - "8080:80"
+      - "8081:81"
+      - "8443:443"
     volumes:
-      - ./data:/data
-      - ./letsencrypt:/etc/letsencrypt
+      - data:/data
+      - letsencrypt:/etc/letsencrypt
+
+volumes:
+  data:
+  letsencrypt:

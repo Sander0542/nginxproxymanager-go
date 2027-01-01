@@ -1,0 +1,89 @@
+name: Tests
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  schema:
+    name: Schema
+    runs-on: ubuntu-latest
+    services:
+      nginxproxymanager:
+        image: docker.io/jc21/nginx-proxy-manager:3-nightly
+        env:
+          INITIAL_ADMIN_EMAIL: 'admin@example.com'
+          INITIAL_ADMIN_PASSWORD: 'changeme'
+        ports:
+          - 8081:81
+        volumes:
+          - nginxproxymanager-data:/data
+          - nginxproxymanager-letsencrypt:/etc/letsencrypt
+        options: >-
+          --health-cmd="/usr/bin/check-health"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install Dependencies
+        run: npm ci
+      - name: Fetch Schema
+        run: npm run openapi:fetch
+      - name: Git Diff
+        run: |
+          git diff --compact-summary --exit-code || \
+            (echo; echo "Unexpected difference in directories after fetching schema. Run 'npm run openapi:fetch' command and commit."; exit 1)
+
+  generate:
+    name: Generate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install Dependencies
+        run: npm ci
+      - name: Generate
+        run: npm run client:generate
+      - name: Git Diff
+        run: |
+          git diff --compact-summary --exit-code || \
+            (echo; echo "Unexpected difference in directories after code generation. Run 'npm run client:generate' command and commit."; exit 1)
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: 'client/go.mod'
+          cache: true
+      - name: Download Dependencies
+        run: go mod download
+      - name: Run Tests
+        run: go test ./...
